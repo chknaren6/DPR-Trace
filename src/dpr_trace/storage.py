@@ -30,7 +30,10 @@ CREATE TABLE IF NOT EXISTS evidence (
     source_file_id TEXT NOT NULL REFERENCES source_file(source_file_id),
     page INTEGER NOT NULL CHECK (page >= 1),
     locator TEXT NOT NULL,
+    table_id TEXT,
+    row_id TEXT,
     bbox_json TEXT,
+    row_bbox_json TEXT,
     raw_value TEXT NOT NULL,
     normalized_value TEXT,
     unit TEXT,
@@ -47,7 +50,7 @@ CREATE TABLE IF NOT EXISTS check_run (
     timestamp TEXT NOT NULL,
     app_version TEXT NOT NULL,
     rule_pack_version TEXT NOT NULL,
-    severity_policy_version TEXT NOT NULL DEFAULT 'severity-policy-v1.0',
+    severity_policy_version TEXT NOT NULL DEFAULT 'severity-policy-prototype-v1.0',
     project_reference TEXT
 );
 
@@ -96,12 +99,14 @@ CREATE TABLE IF NOT EXISTS review_event (
     decision TEXT NOT NULL,
     reason TEXT NOT NULL,
     actor_label TEXT NOT NULL,
-    timestamp TEXT NOT NULL
+    timestamp TEXT NOT NULL,
+    supersedes_event_id TEXT REFERENCES review_event(event_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_evidence_source_page ON evidence(source_file_id, page);
 CREATE INDEX IF NOT EXISTS idx_evidence_normalized ON evidence(normalized_value);
 CREATE INDEX IF NOT EXISTS idx_finding_rule_status ON finding(review_status, finding_id);
+CREATE INDEX IF NOT EXISTS idx_review_event_finding_time ON review_event(finding_id, timestamp);
 CREATE INDEX IF NOT EXISTS idx_check_run_timestamp ON check_run(timestamp DESC);
 
 CREATE TRIGGER IF NOT EXISTS review_event_no_update
@@ -127,6 +132,9 @@ def initialize_database(path: str | Path) -> None:
             connection.executescript(SCHEMA)
             _ensure_column(connection, "evidence", "crop_reference", "TEXT")
             _ensure_column(connection, "evidence", "snippet_text", "TEXT")
+            _ensure_column(connection, "evidence", "table_id", "TEXT")
+            _ensure_column(connection, "evidence", "row_id", "TEXT")
+            _ensure_column(connection, "evidence", "row_bbox_json", "TEXT")
             _ensure_column(connection, "check_run_result", "match_status", "TEXT")
             _ensure_column(connection, "check_run_result", "verdict_status", "TEXT")
             _ensure_column(connection, "check_run_result", "verdict_abstention_reason", "TEXT")
@@ -134,8 +142,10 @@ def initialize_database(path: str | Path) -> None:
                 connection,
                 "check_run",
                 "severity_policy_version",
-                "TEXT NOT NULL DEFAULT 'severity-policy-v1.0'",
+                "TEXT NOT NULL DEFAULT 'severity-policy-prototype-v1.0'",
             )
+            _ensure_column(connection, "review_event", "supersedes_event_id", "TEXT")
+            _ensure_fts(connection)
     finally:
         connection.close()
 
@@ -166,6 +176,28 @@ def _ensure_column(
     columns = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
     if column not in columns:
         connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
+
+
+def _ensure_fts(connection: sqlite3.Connection) -> None:
+    """Enable FTS5 when available; evidence search has a LIKE fallback."""
+    try:
+        connection.execute(
+            """CREATE VIRTUAL TABLE IF NOT EXISTS evidence_fts USING fts5(
+                evidence_id UNINDEXED, raw_value, snippet_text, locator,
+                tokenize='unicode61'
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO evidence_fts (evidence_id, raw_value, snippet_text, locator)
+               SELECT e.evidence_id, e.raw_value, COALESCE(e.snippet_text, ''), e.locator
+               FROM evidence e
+               WHERE NOT EXISTS (
+                   SELECT 1 FROM evidence_fts f WHERE f.evidence_id = e.evidence_id
+               )"""
+        )
+    except sqlite3.OperationalError:
+        # FTS is a convenience for the workbench; it is not in the validation path.
+        return
 
 
 def save_validation_bundle(path: str | Path, bundle: Any) -> None:
@@ -209,18 +241,23 @@ def save_validation_bundle(path: str | Path, bundle: Any) -> None:
         evidence_by_id = {item.evidence_id: item for item in bundle.evidence}
         for evidence in bundle.evidence:
             bbox_json = json.dumps(evidence.bbox) if evidence.bbox is not None else None
+            row_bbox_json = json.dumps(evidence.row_bbox) if evidence.row_bbox is not None else None
             connection.execute(
                 """INSERT OR IGNORE INTO evidence
-                   (evidence_id, source_file_id, page, locator, bbox_json, raw_value,
+                   (evidence_id, source_file_id, page, locator, table_id, row_id,
+                    bbox_json, row_bbox_json, raw_value,
                     normalized_value, unit, extraction_method, extraction_quality,
                     quality_reason, crop_reference, snippet_text, evidence_hash)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     evidence.evidence_id,
                     evidence.source_file_id,
                     evidence.page,
                     evidence.locator,
+                    evidence.table_id,
+                    evidence.row_id,
                     bbox_json,
+                    row_bbox_json,
                     evidence.raw_value,
                     str(evidence.normalized_value)
                     if evidence.normalized_value is not None
@@ -234,6 +271,25 @@ def save_validation_bundle(path: str | Path, bundle: Any) -> None:
                     evidence.evidence_hash,
                 ),
             )
+            try:
+                connection.execute(
+                    "DELETE FROM evidence_fts WHERE evidence_id = ?",
+                    (evidence.evidence_id,),
+                )
+                connection.execute(
+                    """INSERT INTO evidence_fts
+                       (evidence_id, raw_value, snippet_text, locator)
+                       VALUES (?, ?, ?, ?)""",
+                    (
+                        evidence.evidence_id,
+                        evidence.raw_value,
+                        evidence.snippet_text or "",
+                        evidence.locator,
+                    ),
+                )
+            except sqlite3.OperationalError:
+                # The core ledger and validation do not require FTS5.
+                pass
 
         for result in bundle.results:
             connection.execute(
@@ -294,6 +350,7 @@ def record_review_decision(
     decision: ReviewStatus,
     reason: str,
     actor_label: str = "Prototype demo reviewer",
+    supersedes_event_id: str | None = None,
 ) -> str:
     """Append a review event and update the finding's current state atomically."""
     allowed = {ReviewStatus.CONFIRMED, ReviewStatus.DISMISSED, ReviewStatus.ESCALATED}
@@ -304,6 +361,13 @@ def record_review_decision(
     event_id = f"event_{uuid4().hex}"
     timestamp = datetime.now(timezone.utc).isoformat()
     with transaction(path) as connection:
+        if supersedes_event_id:
+            previous = connection.execute(
+                "SELECT finding_id FROM review_event WHERE event_id = ?",
+                (supersedes_event_id,),
+            ).fetchone()
+            if previous is None or previous["finding_id"] != finding_id:
+                raise ValueError("The superseded review event must belong to this finding")
         cursor = connection.execute(
             "UPDATE finding SET review_status = ? WHERE finding_id = ?",
             (decision.value, finding_id),
@@ -312,11 +376,72 @@ def record_review_decision(
             raise ValueError(f"Finding not found: {finding_id}")
         connection.execute(
             """INSERT INTO review_event
-               (event_id, finding_id, decision, reason, actor_label, timestamp)
-               VALUES (?, ?, ?, ?, ?, ?)""",
-            (event_id, finding_id, decision.value, reason.strip(), actor_label, timestamp),
+               (event_id, finding_id, decision, reason, actor_label, timestamp,
+                supersedes_event_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                event_id, finding_id, decision.value, reason.strip(), actor_label,
+                timestamp, supersedes_event_id,
+            ),
         )
     return event_id
+
+
+def search_evidence(
+    path: str | Path,
+    query: str,
+    limit: int = 100,
+    run_id: str | None = None,
+) -> list[dict[str, Any]]:
+    """Search extracted evidence; FTS5 is an optional read aid, never a rule input."""
+    needle = query.strip()
+    if not needle:
+        return []
+    safe_limit = max(1, min(int(limit), 500))
+    initialize_database(path)
+    with transaction(path) as connection:
+        try:
+            phrase = '"' + needle.replace('"', '""') + '"'
+            run_filter = ""
+            parameters: list[Any] = []
+            if run_id:
+                run_filter = (
+                    " JOIN result_evidence re ON re.evidence_id = e.evidence_id"
+                    " JOIN check_run_result cr ON cr.result_id = re.result_id"
+                    " AND cr.run_id = ?"
+                )
+                parameters.append(run_id)
+            parameters.extend((phrase, safe_limit))
+            rows = connection.execute(
+                """SELECT DISTINCT e.* FROM evidence_fts f
+                   JOIN evidence e ON e.evidence_id = f.evidence_id"""
+                + run_filter
+                + " WHERE evidence_fts MATCH ? LIMIT ?",
+                parameters,
+            ).fetchall()
+        except sqlite3.OperationalError:
+            rows = []
+        if not rows:
+            pattern = f"%{needle}%"
+            run_filter = ""
+            parameters = [pattern, pattern, pattern]
+            if run_id:
+                run_filter = (
+                    " AND e.evidence_id IN ("
+                    "SELECT re.evidence_id FROM result_evidence re"
+                    " JOIN check_run_result cr ON cr.result_id = re.result_id"
+                    " WHERE cr.run_id = ?)"
+                )
+                parameters.append(run_id)
+            parameters.append(safe_limit)
+            rows = connection.execute(
+                """SELECT e.* FROM evidence e
+                   WHERE (raw_value LIKE ? OR snippet_text LIKE ? OR locator LIKE ?)"""
+                + run_filter
+                + " ORDER BY source_file_id, page LIMIT ?",
+                parameters,
+            ).fetchall()
+        return [dict(row) for row in rows]
 
 
 def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
@@ -388,6 +513,9 @@ def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
                 continue
             record = dict(row)
             record["bbox"] = json.loads(record.pop("bbox_json")) if record["bbox_json"] else None
+            record["row_bbox"] = (
+                json.loads(record.pop("row_bbox_json")) if record["row_bbox_json"] else None
+            )
             if record.get("normalized_value") is not None and record.get("unit") == "m":
                 try:
                     record["normalized_value"] = int(record["normalized_value"])

@@ -24,4 +24,10 @@ def validate_evidence_reference(
             issues.append("BBOX_OUT_OF_PAGE_BOUNDS")
         if x1 <= x0 or y1 <= y0:
             issues.append("INVALID_BBOX")
+    if evidence.row_bbox:
+        x0, y0, x1, y1 = evidence.row_bbox
+        if x0 < 0 or y0 < 0 or x1 > page_width or y1 > page_height:
+            issues.append("ROW_BBOX_OUT_OF_PAGE_BOUNDS")
+        if x1 <= x0 or y1 <= y0:
+            issues.append("INVALID_ROW_BBOX")
     return tuple(issues)

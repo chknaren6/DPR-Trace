@@ -56,6 +56,9 @@ class Evidence:
     bbox: tuple[float, float, float, float] | None = None
     crop_reference: str | None = None
     snippet_text: str | None = None
+    table_id: str | None = None
+    row_id: str | None = None
+    row_bbox: tuple[float, float, float, float] | None = None
 
 
 @dataclass(frozen=True)

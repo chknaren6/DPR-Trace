@@ -1,4 +1,4 @@
-"""Local Streamlit workbench for the supplied NH-753B sample validation slice."""
+"""Local Streamlit workbench for manifest-scoped DPR validation."""
 
 from __future__ import annotations
 
@@ -7,19 +7,25 @@ from pathlib import Path
 
 import streamlit as st
 
+from dpr_trace.configuration import load_validation_configuration
+from dpr_trace.adapters.pdf_tables import discover_candidate_pages
 from dpr_trace.export import render_review_pdf
 from dpr_trace.extractors.pdf import inspect_pdf, render_evidence_crop
-from dpr_trace.models import Evidence, ReviewStatus
+from dpr_trace.models import Evidence, ReviewStatus, SourceFile
 from dpr_trace.storage import (
     list_recent_runs,
     load_review_package,
     record_review_decision,
     save_validation_bundle,
+    search_evidence,
 )
-from dpr_trace.validation import run_nh753b_sample_validation
+from dpr_trace.validation import run_configured_validation
 
 
 DATABASE_PATH = Path(".dpr_trace") / "dpr_trace.sqlite"
+SOURCE_MANIFEST_PATH = Path("data/manifest.json")
+SCOPE_MANIFEST_PATH = Path("config/scope_manifest.yaml")
+RULE_PACK_PATH = Path("config/rules/r-ch-01.yaml")
 
 
 def main() -> None:
@@ -30,9 +36,17 @@ def main() -> None:
         "every result retains its evidence trail."
     )
     st.info(
-        "Local-first prototype for the supplied NH-753B sample. PDF processing stays in this app process. "
-        "This adapter covers the Main Report flyover/LVUP tables and Schedule B §§2.9.3/2.9.8 only."
+        "Local-first prototype. Scope, source versions, page segments and matching fields are loaded from configuration. "
+        "PDF processing stays in this app process."
     )
+
+    try:
+        source_manifest, scope_manifest, rule_config = load_validation_configuration(
+            SOURCE_MANIFEST_PATH, SCOPE_MANIFEST_PATH, RULE_PACK_PATH
+        )
+    except Exception as exc:
+        st.error(f"Validation configuration could not be loaded: {exc}")
+        return
 
     recent_runs = list_recent_runs(DATABASE_PATH)
     if recent_runs:
@@ -44,81 +58,120 @@ def main() -> None:
         st.session_state["active_run_id"] = selected_run_id
 
     uploads = st.file_uploader(
-        "Upload the sample Main Report and Schedule B PDFs",
+        "Upload the PDFs configured in the source manifest",
         type=["pdf"],
         accept_multiple_files=True,
     )
-    if len(uploads) < 2:
+    required_roles = list(scope_manifest["source_ids_by_role"])
+    if len(uploads) < len(required_roles):
         run_id = st.session_state.get("active_run_id")
         if run_id:
             try:
-                _render_run(load_review_package(DATABASE_PATH, run_id), {})
+                _render_run(
+                    load_review_package(DATABASE_PATH, run_id), {}, source_manifest
+                )
             except Exception as exc:
                 st.error(f"Could not load the saved run: {exc}")
             return
         st.markdown(
             "#### Validation scope\n"
-            "R-CH-01 compares the selected report tables with Schedule B. Chainage is the tested field and is excluded from structure identity."
+            f"Upload {len(required_roles)} configured source file(s) to enable validation. "
+            f"The current rule tests `{rule_config['tested_field']}` and uses identity fields "
+            f"{', '.join(rule_config['identity_fields'])}."
         )
         return
 
-    upload_contents = [upload.getvalue() for upload in uploads]
-    source_records = []
+    expected_by_hash = {
+        item["sha256"]: item for item in source_manifest.get("sources", [])
+    }
+    source_inputs: dict[str, tuple[SourceFile, bytes]] = {}
     content_by_source: dict[str, bytes] = {}
-    for upload, content in zip(uploads, upload_contents, strict=True):
+    rejected_files = []
+    for upload in uploads:
+        content = upload.getvalue()
         try:
             source = inspect_pdf(upload.name, content)
         except Exception as exc:
             st.error(f"Could not read {upload.name}: {exc}")
             return
-        source_records.append(source)
+        expected = expected_by_hash.get(source.file_hash)
+        if expected is None:
+            rejected_files.append(upload.name)
+            continue
+        role = str(expected["role"])
+        if role not in required_roles or role in source_inputs:
+            rejected_files.append(upload.name)
+            continue
+        source_inputs[role] = (source, content)
         content_by_source[source.source_file_id] = content
 
-    st.subheader("Assign the sample sources")
-    col_report, col_schedule = st.columns(2)
-    labels = [
-        f"{index + 1}. {source.file_name} ({source.page_count} pages)"
-        for index, source in enumerate(source_records)
-    ]
-    with col_report:
-        report_index = st.selectbox(
-            "Main Report", range(len(source_records)), format_func=lambda index: labels[index]
-        )
-    with col_schedule:
-        schedule_index = st.selectbox(
-            "Schedule B", range(len(source_records)), index=1,
-            format_func=lambda index: labels[index],
+    manifest_rows = []
+    sources_by_id = {item["source_id"]: item for item in source_manifest["sources"]}
+    for role, source_id in scope_manifest["source_ids_by_role"].items():
+        expected = sources_by_id[source_id]
+        actual = source_inputs.get(role, (None, None))[0]
+        manifest_rows.append({
+            "Role": role,
+            "Configured file": expected["file_name"],
+            "Expected SHA-256": expected["sha256"],
+            "Live SHA-256": actual.file_hash if actual else "Not uploaded",
+            "Hash verified": actual is not None and actual.file_hash == expected["sha256"],
+            "Pages": actual.page_count if actual else expected["page_count"],
+        })
+    st.subheader("Live source manifest verification")
+    st.dataframe(manifest_rows, use_container_width=True, hide_index=True)
+    if rejected_files:
+        st.warning(
+            "Ignored file(s) not uniquely matched to the manifest: "
+            + ", ".join(rejected_files)
         )
 
-    if report_index == schedule_index:
-        st.warning("Choose two different PDFs for the Main Report and Schedule B.")
+    missing_roles = [role for role in required_roles if role not in source_inputs]
+    if missing_roles:
+        st.error(
+            "Run blocked: required source file hash is missing or does not match the manifest for role(s): "
+            + ", ".join(missing_roles)
+        )
+        run_id = st.session_state.get("active_run_id")
+        if run_id:
+            _render_run(load_review_package(DATABASE_PATH, run_id), {}, source_manifest)
         return
 
-    report_source = source_records[report_index]
-    schedule_source = source_records[schedule_index]
-    if report_source.source_file_id == schedule_source.source_file_id:
-        st.error("The selected files have the same SHA-256 hash. Choose the distinct Main Report and Schedule B sources.")
-        return
-    project_reference = st.text_input("Project reference (optional)")
-
-    with st.expander("Scope and rule notes", expanded=False):
-        st.markdown(
-            """
-            - Main Report PDF pages 33–34: Table 6-9 flyovers and Table 6-11 LVUPs.
-            - Schedule B PDF pages 12 and 14: §§2.9.3 LVUPs and 2.9.8 flyovers.
-            - Flyovers are paired by unique structure type + span arrangement, independent of chainage.
-            - LVUPs share the same type and span arrangement. Sequence is only a candidate clue; every pair remains for officer confirmation.
-            - A citation/hash/page/bounding-box check gates every comparison. A failed citation becomes NOT_ASSESSED.
-            """
+    project_reference = st.text_input(
+        "Project reference (optional)",
+        value=str(scope_manifest.get("project_reference") or ""),
+    )
+    with st.expander("Configured tables and rule", expanded=False):
+        for table in scope_manifest["tables"]:
+            pages = ", ".join(str(item["page"]) for item in table["pages"])
+            st.write(f"{table['display_name']} · role {table['role']} · PDF page(s) {pages}")
+        st.write(
+            f"Identity fields: {', '.join(rule_config['identity_fields'])}; "
+            f"tested field excluded: {rule_config['tested_field']}; "
+            f"supporting fields: {', '.join(rule_config.get('supporting_fields', [])) or 'none'}."
         )
 
-    if st.button("Run R-CH-01 validation", type="primary", use_container_width=True):
+    with st.expander("Table-like page discovery — suggestions only", expanded=False):
+        st.caption(
+            "This scan suggests text-layer pages with chainage/structure signals. "
+            "It does not add pages to the configured validation scope."
+        )
+        if st.button("Scan uploaded sources for candidate pages"):
+            discovery_rows = []
+            for role, (source, content) in source_inputs.items():
+                for candidate in discover_candidate_pages(content):
+                    discovery_rows.append({"Source role": role, **candidate})
+            st.dataframe(discovery_rows, use_container_width=True, hide_index=True)
+            if not discovery_rows:
+                st.caption("No text-layer pages matched the simple discovery indicators.")
+
+    if st.button("Run configured validation", type="primary", use_container_width=True):
         try:
-            bundle = run_nh753b_sample_validation(
-                report_source=report_source,
-                report_content=content_by_source[report_source.source_file_id],
-                schedule_source=schedule_source,
-                schedule_content=content_by_source[schedule_source.source_file_id],
+            bundle = run_configured_validation(
+                source_inputs=source_inputs,
+                source_manifest=source_manifest,
+                scope_manifest=scope_manifest,
+                rule_config=rule_config,
                 project_reference=project_reference.strip() or None,
             )
             save_validation_bundle(DATABASE_PATH, bundle)
@@ -137,10 +190,14 @@ def main() -> None:
         st.error(f"Could not load the saved run: {exc}")
         return
 
-    _render_run(package, content_by_source)
+    _render_run(package, content_by_source, source_manifest)
 
 
-def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
+def _render_run(
+    package: dict,
+    content_by_source: dict[str, bytes],
+    source_manifest: dict,
+) -> None:
     run = package["run"]
     results = package["check_results"]
     findings = package["findings"]
@@ -149,6 +206,9 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
     finding_by_id = {finding["finding_id"]: finding for finding in findings}
     evidence_by_id = {item["evidence_id"]: item for item in evidence_records}
     source_by_id = {item["source_file_id"]: item for item in package["source_files"]}
+    manifest_by_hash = {
+        item["sha256"]: item for item in source_manifest.get("sources", [])
+    }
     evidence_models = {
         item["evidence_id"]: Evidence(
             evidence_id=item["evidence_id"],
@@ -165,6 +225,9 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
             bbox=tuple(item["bbox"]) if item.get("bbox") else None,
             crop_reference=item.get("crop_reference"),
             snippet_text=item.get("snippet_text"),
+            table_id=item.get("table_id"),
+            row_id=item.get("row_id"),
+            row_bbox=tuple(item["row_bbox"]) if item.get("row_bbox") else None,
         )
         for item in evidence_records
     }
@@ -222,13 +285,37 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
                 {
                     "File": source["file_name"],
                     "Pages": source["page_count"],
-                    "SHA-256": source["file_hash"],
+                    "Recorded SHA-256": source["file_hash"],
+                    "Current manifest": (
+                        "MATCH" if source["file_hash"] in manifest_by_hash else "DIFFERENT VERSION"
+                    ),
                 }
                 for source in package["source_files"]
             ],
             use_container_width=True,
             hide_index=True,
         )
+        inventory = source_manifest.get("inventory", [])
+        if inventory:
+            st.caption("Reference files below are hash-inventoried but were not loaded in this run.")
+            st.dataframe(
+                [
+                    {
+                        "Reference file": item["file_name"],
+                        "Type": item["file_type"],
+                        "SHA-256": item["sha256"],
+                        "Worksheets recorded": len(item.get("sheet_names", [])),
+                        "In validation run": item.get("included_in_run", False),
+                    }
+                    for item in inventory
+                ],
+                use_container_width=True,
+                hide_index=True,
+            )
+            with st.expander("Recorded worksheet names", expanded=False):
+                for item in inventory:
+                    st.markdown(f"**{item['file_name']}**")
+                    st.write(", ".join(item.get("sheet_names", [])))
 
     st.subheader("Check results")
     st.dataframe(
@@ -255,6 +342,8 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
                 "Source": source_by_id.get(item["source_file_id"], {}).get("file_name", ""),
                 "Page": item["page"],
                 "Table / row": item["locator"],
+                "Table ID": item.get("table_id"),
+                "Row ID": item.get("row_id"),
                 "Raw chainage": item["raw_value"],
                 "Normalized": f"{item['normalized_value']} {item.get('unit') or ''}".strip(),
                 "Extraction": item["extraction_method"],
@@ -266,6 +355,34 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
         use_container_width=True,
         hide_index=True,
     )
+    search_query = st.text_input(
+        "Search this run's extracted evidence",
+        placeholder="Chainage, structure wording, or source locator",
+    )
+    if search_query.strip():
+        try:
+            search_rows = search_evidence(
+                DATABASE_PATH, search_query, run_id=run["run_id"]
+            )
+            st.dataframe(
+                [
+                    {
+                        "Evidence ID": item["evidence_id"],
+                        "Source": source_by_id.get(item["source_file_id"], {}).get("file_name", ""),
+                        "Page": item["page"],
+                        "Table / row": item["locator"],
+                        "Raw value": item["raw_value"],
+                        "Snippet": item.get("snippet_text"),
+                    }
+                    for item in search_rows
+                ],
+                use_container_width=True,
+                hide_index=True,
+            )
+            if not search_rows:
+                st.caption("No evidence matched this search in the current run.")
+        except Exception as exc:
+            st.warning(f"Evidence search is unavailable: {exc}")
 
     st.subheader(f"Findings requiring officer review ({len(findings)})")
     if findings:
@@ -291,7 +408,7 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
             source = source_by_id.get(source_id, {})
             column = evidence_columns[index]
             with column:
-                side = "A — Main Report" if index == 0 else "B — Schedule B"
+                side = "Evidence A" if index == 0 else "Evidence B"
                 st.markdown(f"**{side}**")
                 st.write(
                     f"{source.get('file_name', source_id)} · PDF page {evidence_item['page']} · "
@@ -312,7 +429,7 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
                 if content:
                     st.image(
                         render_evidence_crop(content, model_evidence),
-                        caption="Source row crop; red outline marks the cited row",
+                        caption="Source row crop; red outline marks the exact chainage cell",
                         use_container_width=True,
                     )
                 else:
@@ -328,7 +445,8 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
         )
         if selected_finding.get("match_status") == "CANDIDATE_MATCH":
             st.warning(
-                "Candidate match: sequence supports the pairing, but the structure identity still needs officer confirmation."
+                "Candidate match: the configured identity fields were not unique. "
+                "Review the recorded supporting clues and confirm identity before resolution."
             )
 
         with st.form(f"review_{selected_finding['finding_id']}"):

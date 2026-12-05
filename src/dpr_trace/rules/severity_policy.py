@@ -1,6 +1,6 @@
 """Versioned conservative severity policy for the prototype rule pack."""
 
-SEVERITY_POLICY_VERSION = "severity-policy-v1.0"
+SEVERITY_POLICY_VERSION = "severity-policy-prototype-v1.0"
 
 
 def chainage_conflict_severity() -> str:

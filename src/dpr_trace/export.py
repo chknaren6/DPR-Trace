@@ -1,6 +1,7 @@
 """Portable Review Package serialization."""
 
 import json
+from functools import lru_cache
 from dataclasses import asdict, is_dataclass
 from enum import Enum
 from html import escape
@@ -10,6 +11,40 @@ from typing import Any
 
 
 SCHEMA_VERSION = "dpr-trace-review-package-v1.0"
+
+
+@lru_cache(maxsize=1)
+def _review_package_schema() -> dict[str, Any]:
+    schema_relative = Path("schemas") / "review_package_v1.json"
+    candidates = (
+        Path.cwd() / schema_relative,
+        Path(__file__).resolve().parents[2] / schema_relative,
+    )
+    schema_path = next((candidate for candidate in candidates if candidate.is_file()), None)
+    if schema_path is None:
+        raise ValueError(
+            "Portable Review Package schema is missing; expected schemas/review_package_v1.json "
+            "in the application or source root."
+        )
+    return json.loads(schema_path.read_text(encoding="utf-8"))
+
+
+def validate_review_package(package: dict[str, Any]) -> None:
+    """Fail closed when a package does not conform to the published JSON Schema."""
+    from jsonschema import Draft202012Validator
+
+    schema = _review_package_schema()
+    errors = sorted(
+        Draft202012Validator(schema).iter_errors(package),
+        key=lambda error: (
+            tuple(str(part) for part in error.absolute_path),
+            error.message,
+        ),
+    )
+    if errors:
+        first = errors[0]
+        location = ".".join(str(part) for part in first.absolute_path) or "$"
+        raise ValueError(f"Review package schema validation failed at {location}: {first.message}")
 
 
 def _jsonable(value: Any) -> Any:
@@ -33,19 +68,25 @@ def build_review_package(
     evidence: list[Any],
     review_events: list[Any],
 ) -> dict[str, Any]:
-    return {
+    finding_records = _jsonable(findings)
+    for finding in finding_records:
+        finding["label"] = "Machine-generated for officer review"
+    package = {
         "schema_version": SCHEMA_VERSION,
         "project_reference": project_reference,
         "run": _jsonable(run),
         "source_files": _jsonable(source_files),
         "check_results": _jsonable(results),
-        "findings": _jsonable(findings),
+        "findings": finding_records,
         "evidence": _jsonable(evidence),
         "review_events": _jsonable(review_events),
     }
+    validate_review_package(package)
+    return package
 
 
 def write_json_package(package: dict[str, Any], destination: str | Path) -> None:
+    validate_review_package(package)
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(package, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -53,6 +94,7 @@ def write_json_package(package: dict[str, Any], destination: str | Path) -> None
 
 def render_review_pdf(package: dict[str, Any]) -> bytes:
     """Render a portable human-readable report without embedding DPR page images."""
+    validate_review_package(package)
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_LEFT
     from reportlab.lib.pagesizes import A4, landscape

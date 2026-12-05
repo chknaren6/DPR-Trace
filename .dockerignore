@@ -3,10 +3,13 @@
 __pycache__
 .dpr_trace
 docs
-data
+data/raw
+data/processed
 sample_data
 runs
 artifacts
+/tests/golden_set.json
+/tests/golden_set.local.json
 *.pdf
 *.zip
 *.xlsx

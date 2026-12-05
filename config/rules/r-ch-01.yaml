@@ -1,0 +1,13 @@
+rule_id: R-CH-01
+version: 1.0.0
+severity_policy_version: severity-policy-prototype-v1.0
+tested_field: chainage
+identity_fields:
+  - structure_type
+  - span_arrangement
+supporting_fields:
+  - sequence_number
+unique_attribute_match: CONFIRMED_MATCH
+ambiguous_attribute_match: CANDIDATE_MATCH
+sequence_pairing: candidate_only
+required_evidence_per_side: 1

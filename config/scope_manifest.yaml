@@ -1,0 +1,87 @@
+schema_version: dpr-trace-scope-v1.0
+project_reference: NH-753B
+rule_pack_version: prototype-pack-v1.0
+
+source_ids_by_role:
+  main_report: nh753b_main_report_r1
+  schedule_b: nh753b_schedule_b
+
+tables:
+  - table_id: main_report_flyovers
+    role: main_report
+    locator_label: Table 6-9
+    display_name: Main Report Table 6-9 Proposed Flyover
+    structure_type: Flyover
+    pages:
+      - page: 33
+        start_after: Table 6-9 Proposed Flyover
+        stop_before: Table 6-10 Proposed VUP Locations
+        require_start: true
+        require_stop: true
+
+  - table_id: main_report_lvups
+    role: main_report
+    locator_label: Table 6-11
+    display_name: Main Report Table 6-11 Proposed LVUP Locations
+    structure_type: Light Vehicle Underpass
+    pages:
+      - page: 33
+        start_after: Table 6-11 Proposed LVUP Locations
+        require_start: true
+      - page: 34
+        stop_before: Table 6-12 Proposed PUP Locations
+        require_stop: true
+
+  - table_id: schedule_b_lvups
+    role: schedule_b
+    locator_label: §2.9.3
+    display_name: Schedule B §2.9.3 Light Vehicle Underpasses (LVUP)
+    structure_type: Light Vehicle Underpass
+    pages:
+      - page: 12
+        start_after: 2.9.3 Light Vehicle Underpasses
+        stop_before: 2.9.4 Small Vehicle Underpasses
+        require_start: true
+        require_stop: true
+
+  - table_id: schedule_b_flyovers
+    role: schedule_b
+    locator_label: §2.9.8
+    display_name: Schedule B §2.9.8 Flyovers
+    structure_type: Flyover
+    pages:
+      - page: 14
+        start_after: Span Arrangement
+        stop_before: 2.10 Typical Cross Section
+        require_start: true
+        require_stop: true
+
+comparisons:
+  - group_id: flyover_chainage
+    left_table_id: main_report_flyovers
+    right_table_id: schedule_b_flyovers
+    rule_id: R-CH-01
+    label: Flyover chainage consistency
+  - group_id: lvup_chainage
+    left_table_id: main_report_lvups
+    right_table_id: schedule_b_lvups
+    rule_id: R-CH-01
+    label: LVUP chainage consistency
+
+coverage_only_checks:
+  - check_id: R-BOQ-01
+    rule_version: 1.0.0
+    label: BOQ arithmetic
+    reason: NO_BOQ_WORKBOOK_IN_RUN
+    summary: No BOQ workbook was selected for this validation run.
+  - check_id: R-COMP-01
+    rule_version: 1.0.0
+    label: Completeness
+    reason: NO_COMPLETENESS_CHECKLIST_SUPPLIED
+    summary: No source-defined completeness checklist was loaded for this run.
+  - check_id: R-CODE-01
+    rule_version: 1.0.0
+    label: Code compliance
+    reason: NO_CITED_CLAUSE_TEXT_AND_VERSION_LOADED
+    summary: No exact governing clause text and version were loaded for validation.
+    verdict_status: ABSTAINED

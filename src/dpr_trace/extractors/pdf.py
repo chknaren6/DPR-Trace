@@ -1,6 +1,5 @@
 """PDF inspection and page-span extraction with PyMuPDF coordinates."""
 
-from hashlib import sha256
 from io import BytesIO
 
 import fitz
@@ -89,7 +88,7 @@ def render_evidence_crop(
     padding: float = 8.0,
     scale: float = 2.0,
 ) -> bytes:
-    """Render the cited row crop and outline its recorded evidence bounding box."""
+    """Render the row context and outline the precise cited cell bounding box."""
     if evidence.bbox is None:
         raise ValueError("Evidence has no page bounding box")
     with fitz.open(stream=content, filetype="pdf") as document:
@@ -97,11 +96,12 @@ def render_evidence_crop(
             raise ValueError(f"Evidence page {evidence.page} is outside this PDF")
         page = document[evidence.page - 1]
         evidence_rect = fitz.Rect(evidence.bbox)
+        context_rect = fitz.Rect(evidence.row_bbox or evidence.bbox)
         crop_rect = fitz.Rect(
-            evidence_rect.x0 - padding,
-            evidence_rect.y0 - padding,
-            evidence_rect.x1 + padding,
-            evidence_rect.y1 + padding,
+            context_rect.x0 - padding,
+            context_rect.y0 - padding,
+            context_rect.x1 + padding,
+            context_rect.y1 + padding,
         ) & page.rect
         page.draw_rect(evidence_rect, color=(0.82, 0.16, 0.13), width=1.2, overlay=True)
         pixmap = page.get_pixmap(

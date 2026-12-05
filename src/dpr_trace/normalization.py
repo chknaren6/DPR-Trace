@@ -15,7 +15,7 @@ class NormalizedChainage:
 
 
 def normalize_chainage(raw_text: str) -> NormalizedChainage:
-    """Convert a `km+metres` chainage such as `136+305` into integer metres."""
+    """Convert a `km+metres` chainage such as `12+345` into integer metres."""
     match = _CHAINAGE_PATTERN.fullmatch(raw_text)
     if not match:
         raise ValueError(f"Unsupported chainage format: {raw_text!r}")
