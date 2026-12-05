@@ -123,24 +123,39 @@ def extract_nh753b_table(
 
 
 def _text_lines(page: fitz.Page) -> list[tuple[str, tuple[float, float, float, float]]]:
-    lines: list[tuple[str, tuple[float, float, float, float]]] = []
-    page_dict = page.get_text("dict", sort=True)
-    for block in page_dict.get("blocks", []):
-        if block.get("type") != 0:
+    # PDF table cells are often separate text blocks. Cluster words by their
+    # visual baseline so sequence, chainage and span cells form one row string.
+    words = sorted(page.get_text("words", sort=True), key=lambda word: (word[1], word[0]))
+    clusters: list[dict[str, object]] = []
+    baseline_tolerance = 2.5
+    for word in words:
+        x0, y0, x1, y1, token = word[:5]
+        if not str(token).strip():
             continue
-        for line in block.get("lines", []):
-            spans = line.get("spans", [])
-            text = " ".join(span.get("text", "").strip() for span in spans).strip()
-            if not text:
-                continue
-            boxes = [span["bbox"] for span in spans if span.get("text", "").strip()]
-            bbox = (
-                min(float(box[0]) for box in boxes),
-                min(float(box[1]) for box in boxes),
-                max(float(box[2]) for box in boxes),
-                max(float(box[3]) for box in boxes),
-            )
-            lines.append((text, bbox))
+        if clusters and abs(float(clusters[-1]["baseline"]) - float(y0)) <= baseline_tolerance:
+            clusters[-1]["words"].append((float(x0), float(y0), float(x1), float(y1), str(token)))
+            previous = float(clusters[-1]["baseline"])
+            count = len(clusters[-1]["words"])
+            clusters[-1]["baseline"] = previous + (float(y0) - previous) / count
+        else:
+            clusters.append({
+                "baseline": float(y0),
+                "words": [(float(x0), float(y0), float(x1), float(y1), str(token))],
+            })
+
+    lines: list[tuple[str, tuple[float, float, float, float]]] = []
+    for cluster in clusters:
+        row_words = sorted(cluster["words"], key=lambda word: word[0])
+        text = " ".join(word[4] for word in row_words).strip()
+        if not text:
+            continue
+        bbox = (
+            min(word[0] for word in row_words),
+            min(word[1] for word in row_words),
+            max(word[2] for word in row_words),
+            max(word[3] for word in row_words),
+        )
+        lines.append((text, bbox))
     return lines
 
 
