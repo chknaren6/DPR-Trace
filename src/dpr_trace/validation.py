@@ -90,6 +90,8 @@ def run_nh753b_sample_validation(
         results.extend(group_results)
         findings.extend(group_findings)
 
+    results.extend(_scope_not_assessed_results(run))
+
     evidence_by_id = {
         row.evidence.evidence_id: row.evidence
         for table in extracted.values()
@@ -106,6 +108,52 @@ def run_nh753b_sample_validation(
         findings=tuple(findings),
         evidence=tuple(evidence_by_id.values()),
         coverage=coverage,
+    )
+
+
+def _scope_not_assessed_results(run: CheckRun) -> tuple[CheckRunResult, ...]:
+    """Record prototype coverage boundaries instead of implying those checks ran."""
+    scopes = (
+        (
+            "R-BOQ-01",
+            "BOQ arithmetic",
+            "NO_BOQ_WORKBOOK_IN_RUN",
+            "No BOQ workbook was selected for this validation run.",
+            None,
+        ),
+        (
+            "R-COMP-01",
+            "Completeness",
+            "NO_COMPLETENESS_CHECKLIST_SUPPLIED",
+            "No source-defined completeness checklist was loaded for this run.",
+            None,
+        ),
+        (
+            "R-CODE-01",
+            "Code compliance",
+            "NO_CITED_CLAUSE_TEXT_AND_VERSION_LOADED",
+            "No exact governing clause text and version were loaded for validation.",
+            "ABSTAINED",
+        ),
+    )
+    return tuple(
+        CheckRunResult(
+            result_id=f"cr_{uuid4().hex}",
+            run_id=run.run_id,
+            check_id=rule_id,
+            rule_id=rule_id,
+            rule_version="1.0.0",
+            outcome=CheckOutcome.NOT_ASSESSED,
+            evidence_ids=(),
+            summary=f"{label}: NOT_ASSESSED — {message}",
+            details={"coverage_only": True},
+            not_assessed_reason=reason,
+            verdict_status=verdict_status,
+            verdict_abstention_reason=(
+                message if verdict_status == "ABSTAINED" else None
+            ),
+        )
+        for rule_id, label, reason, message, verdict_status in scopes
     )
 
 
@@ -244,6 +292,8 @@ def _sequence_candidate_pairs(
             "tested_field_excluded": "chainage",
             "identity_is_non_unique": True,
             "officer_confirmation_required": True,
+            "left_identity_evidence_id": left_row.evidence.evidence_id,
+            "right_identity_evidence_id": right_row.evidence.evidence_id,
         }
         pairings.append((left_row, right_row, MatchStatus.CANDIDATE_MATCH, basis))
     return pairings
@@ -293,6 +343,8 @@ def _unique_attribute_pairs(
             },
             "tested_field_excluded": "chainage",
             "uniqueness_checked_in_other_document": True,
+            "left_identity_evidence_id": row.evidence.evidence_id,
+            "right_identity_evidence_id": partner.evidence.evidence_id,
         }
         pairings.append((row, partner, decision.status, basis))
     return pairings

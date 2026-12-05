@@ -25,7 +25,7 @@ def main() -> None:
     st.set_page_config(page_title="DPR Trace", layout="wide")
     st.title("DPR Trace")
     st.caption(
-        "AI may assist extraction; deterministic rules check; officers resolve; "
+        "Document extraction proposes evidence; deterministic rules check; officers resolve; "
         "every result retains its evidence trail."
     )
     st.info(
@@ -144,6 +144,7 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
             extraction_quality_reason=item["quality_reason"],
             bbox=tuple(item["bbox"]) if item.get("bbox") else None,
             crop_reference=item.get("crop_reference"),
+            snippet_text=item.get("snippet_text"),
         )
         for item in evidence_records
     }
@@ -157,11 +158,42 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
     counts = {name: 0 for name in ("PASS", "FINDING", "NOT_ASSESSED")}
     for result in results:
         counts[result["outcome"]] = counts.get(result["outcome"], 0) + 1
+    chainage_checked = [
+        result for result in results
+        if result["check_id"] == "R-CH-01" and result["outcome"] in {"PASS", "FINDING"}
+    ]
+    wholly_not_assessed = {
+        rule_id for rule_id in {result["check_id"] for result in results}
+        if all(
+            result["outcome"] == "NOT_ASSESSED"
+            for result in results if result["check_id"] == rule_id
+        )
+    }
     coverage_columns = st.columns(3)
-    for column, outcome in zip(
-        coverage_columns, ("PASS", "FINDING", "NOT_ASSESSED"), strict=True
-    ):
-        column.metric(outcome.replace("_", " "), counts[outcome])
+    coverage_columns[0].metric("Chainage comparisons", len(chainage_checked))
+    coverage_columns[1].metric("Findings", counts["FINDING"])
+    coverage_columns[2].metric("Areas not assessed", len(wholly_not_assessed))
+    coverage_by_rule: dict[str, list[dict]] = {}
+    for result in results:
+        coverage_by_rule.setdefault(result["check_id"], []).append(result)
+    st.dataframe(
+        [
+            {
+                "Check": rule_id,
+                "Pass": sum(item["outcome"] == "PASS" for item in group),
+                "Finding": sum(item["outcome"] == "FINDING" for item in group),
+                "Not assessed": sum(item["outcome"] == "NOT_ASSESSED" for item in group),
+                "Reason / verdict": "; ".join(sorted({
+                    item.get("not_assessed_reason") or item.get("verdict_status")
+                    for item in group
+                    if item.get("not_assessed_reason") or item.get("verdict_status")
+                })) or "—",
+            }
+            for rule_id, group in sorted(coverage_by_rule.items())
+        ],
+        use_container_width=True,
+        hide_index=True,
+    )
 
     with st.expander("Source manifest", expanded=False):
         st.dataframe(
@@ -184,6 +216,8 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
                 "Rule": f"{result['rule_id']} v{result['rule_version']}",
                 "Result": result["outcome"],
                 "Match": result.get("match_status") or "—",
+                "Verdict": result.get("verdict_status") or "—",
+                "Not assessed reason": result.get("not_assessed_reason") or "—",
                 "Summary": result["summary"],
                 "Evidence": len(result.get("evidence_ids", [])),
             }
@@ -250,6 +284,8 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
                     f"Extraction: {evidence_item['extraction_quality']} — "
                     f"{evidence_item['quality_reason']}"
                 )
+                if evidence_item.get("snippet_text"):
+                    st.code(evidence_item["snippet_text"], language=None)
                 content = content_by_source.get(source_id)
                 model_evidence = evidence_models[evidence_item["evidence_id"]]
                 if content:

@@ -55,6 +55,7 @@ class Evidence:
     extraction_quality_reason: str
     bbox: tuple[float, float, float, float] | None = None
     crop_reference: str | None = None
+    snippet_text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,8 @@ class CheckRunResult:
     details: dict[str, Any]
     match_status: MatchStatus | None = None
     not_assessed_reason: str | None = None
+    verdict_status: str | None = None
+    verdict_abstention_reason: str | None = None
 
 
 @dataclass(frozen=True)

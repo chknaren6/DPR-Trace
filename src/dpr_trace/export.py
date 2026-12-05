@@ -158,12 +158,12 @@ def render_review_pdf(package: dict[str, Any]) -> bytes:
     }
     result_by_id = {item.get("result_id"): item for item in results}
     story.append(Paragraph("Check results", section_style))
-    result_rows = [[para("Rule", small_style), para("Outcome", small_style), para("Summary", small_style), para("Match", small_style)]]
+    result_rows = [[para("Rule", small_style), para("Outcome", small_style), para("Summary", small_style), para("Match / verdict", small_style)]]
     result_rows.extend([
         [para(f"{item.get('rule_id')} v{item.get('rule_version')}", small_style),
          para(item.get("outcome", ""), small_style),
          para(item.get("summary", ""), small_style),
-         para(item.get("match_status") or "—", small_style)]
+         para(item.get("match_status") or item.get("verdict_status") or "—", small_style)]
         for item in results
     ])
     story.append(Table(result_rows, colWidths=[38 * mm, 30 * mm, 165 * mm, 34 * mm], repeatRows=1,
@@ -196,7 +196,12 @@ def render_review_pdf(package: dict[str, Any]) -> bytes:
             para(f"Match basis: {finding.get('match_basis', {})}", small_style),
         ]
         linked_evidence = [evidence_by_id.get(item_id, {}) for item_id in result.get("evidence_ids", [])]
-        evidence_rows = [[para("Side", small_style), para("Source location", small_style), para("Extracted → normalized", small_style)]]
+        evidence_rows = [[
+            para("Side", small_style),
+            para("Source location", small_style),
+            para("Extracted -> normalized", small_style),
+            para("Source row text", small_style),
+        ]]
         for side, evidence_item in zip(("A", "B"), linked_evidence):
             if not evidence_item:
                 continue
@@ -212,8 +217,13 @@ def render_review_pdf(package: dict[str, Any]) -> bytes:
                 f"{evidence_item.get('raw_value')} → "
                 f"{evidence_item.get('normalized_value')} {evidence_item.get('unit') or ''}"
             )
-            evidence_rows.append([para(side, small_style), para(location, small_style), para(value, small_style)])
-        details.append(Table(evidence_rows, colWidths=[16 * mm, 125 * mm, 120 * mm], repeatRows=1,
+            evidence_rows.append([
+                para(side, small_style),
+                para(location, small_style),
+                para(value, small_style),
+                para(evidence_item.get("snippet_text") or "Not retained", small_style),
+            ])
+        details.append(Table(evidence_rows, colWidths=[14 * mm, 88 * mm, 68 * mm, 90 * mm], repeatRows=1,
                              style=TableStyle([
                                  ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EDF2F5")),
                                  ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5DC")),

@@ -157,7 +157,7 @@ def _parse_table_row(
     if row_match is None:
         return None
 
-    raw_chainage = re.sub(r"\s+", "", row_match.group(2))
+    raw_chainage = row_match.group(2).strip()
     try:
         normalized = normalize_chainage(raw_chainage)
     except ValueError:
@@ -194,6 +194,7 @@ def _parse_table_row(
         ),
         bbox=bbox,
         crop_reference=f"pdf://{source_file.file_hash}#page={page_number}&bbox={','.join(f'{v:.2f}' for v in bbox)}",
+        snippet_text=line_text,
     )
     structure_type = "Flyover" if structure_kind == "flyover" else "Light Vehicle Underpass"
     return StructureRow(

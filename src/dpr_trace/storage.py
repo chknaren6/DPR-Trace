@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS evidence (
     extraction_quality TEXT NOT NULL CHECK (extraction_quality IN ('HIGH','MEDIUM','LOW')),
     quality_reason TEXT NOT NULL,
     crop_reference TEXT,
+    snippet_text TEXT,
     evidence_hash TEXT NOT NULL
 );
 
@@ -65,7 +66,9 @@ CREATE TABLE IF NOT EXISTS check_run_result (
     match_status TEXT,
     summary TEXT NOT NULL,
     details_json TEXT NOT NULL,
-    not_assessed_reason TEXT
+    not_assessed_reason TEXT,
+    verdict_status TEXT,
+    verdict_abstention_reason TEXT
 );
 
 CREATE TABLE IF NOT EXISTS result_evidence (
@@ -121,7 +124,10 @@ def initialize_database(path: str | Path) -> None:
         with connection:
             connection.executescript(SCHEMA)
             _ensure_column(connection, "evidence", "crop_reference", "TEXT")
+            _ensure_column(connection, "evidence", "snippet_text", "TEXT")
             _ensure_column(connection, "check_run_result", "match_status", "TEXT")
+            _ensure_column(connection, "check_run_result", "verdict_status", "TEXT")
+            _ensure_column(connection, "check_run_result", "verdict_abstention_reason", "TEXT")
     finally:
         connection.close()
 
@@ -197,8 +203,8 @@ def save_validation_bundle(path: str | Path, bundle: Any) -> None:
                 """INSERT OR IGNORE INTO evidence
                    (evidence_id, source_file_id, page, locator, bbox_json, raw_value,
                     normalized_value, unit, extraction_method, extraction_quality,
-                    quality_reason, crop_reference, evidence_hash)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    quality_reason, crop_reference, snippet_text, evidence_hash)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     evidence.evidence_id,
                     evidence.source_file_id,
@@ -214,6 +220,7 @@ def save_validation_bundle(path: str | Path, bundle: Any) -> None:
                     evidence.extraction_quality.value,
                     evidence.extraction_quality_reason,
                     evidence.crop_reference,
+                    evidence.snippet_text,
                     evidence.evidence_hash,
                 ),
             )
@@ -222,8 +229,9 @@ def save_validation_bundle(path: str | Path, bundle: Any) -> None:
             connection.execute(
                 """INSERT INTO check_run_result
                    (result_id, run_id, check_id, rule_id, rule_version, outcome,
-                    match_status, summary, details_json, not_assessed_reason)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    match_status, summary, details_json, not_assessed_reason,
+                    verdict_status, verdict_abstention_reason)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     result.result_id,
                     result.run_id,
@@ -235,6 +243,8 @@ def save_validation_bundle(path: str | Path, bundle: Any) -> None:
                     result.summary,
                     json.dumps(result.details, ensure_ascii=False),
                     result.not_assessed_reason,
+                    result.verdict_status,
+                    result.verdict_abstention_reason,
                 ),
             )
             for index, evidence_id in enumerate(result.evidence_ids):
@@ -330,6 +340,10 @@ def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
                    WHERE result_id = ? ORDER BY side""",
                 (result["result_id"],),
             ).fetchall()
+            result["evidence_refs"] = [
+                {"side": row["side"], "evidence_id": row["evidence_id"]}
+                for row in linked
+            ]
             result["evidence_ids"] = [row["evidence_id"] for row in linked]
             evidence_ids.update(result["evidence_ids"])
             results.append(result)
@@ -350,6 +364,7 @@ def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
             finding["rule_id"] = result["rule_id"]
             finding["rule_version"] = result["rule_version"]
             finding["evidence_ids"] = list(result["evidence_ids"])
+            finding["evidence_refs"] = list(result["evidence_refs"])
             finding["comparison_or_calculation"] = result["details"]
             findings.append(finding)
             finding_ids.append(finding["finding_id"])
@@ -363,6 +378,11 @@ def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
                 continue
             record = dict(row)
             record["bbox"] = json.loads(record.pop("bbox_json")) if record["bbox_json"] else None
+            if record.get("normalized_value") is not None and record.get("unit") == "m":
+                try:
+                    record["normalized_value"] = int(record["normalized_value"])
+                except (TypeError, ValueError):
+                    pass
             evidence.append(record)
 
         review_events = []
