@@ -41,6 +41,10 @@ def load_validation_configuration(
     return sources, scope, rule
 
 
+def load_boq_rule(path: str | Path) -> dict[str, Any]:
+    return load_yaml(path)
+
+
 def validate_configuration(
     source_manifest: dict[str, Any],
     scope_manifest: dict[str, Any],
@@ -69,6 +73,10 @@ def validate_configuration(
         if not isinstance(item.get("sheet_names"), list):
             raise ConfigurationError(f"Inventory item {source_id!r} must record worksheet names")
         all_source_ids.add(source_id)
+
+    boq_scope = scope_manifest.get("boq_check")
+    if boq_scope and boq_scope.get("source_inventory_id") not in all_source_ids:
+        raise ConfigurationError("BOQ scope references an unknown inventory source")
 
     role_sources = scope_manifest.get("source_ids_by_role", {})
     for role, source_id in role_sources.items():
@@ -119,3 +127,22 @@ def validate_configuration(
         raise ConfigurationError("Rule pack needs a versioned severity policy reference")
     if not isinstance(rule_pack.get("identity_fields"), list) or not rule_pack["identity_fields"]:
         raise ConfigurationError("Rule pack needs at least one configured identity field")
+
+
+def validate_boq_rule(rule_pack: dict[str, Any], scope_manifest: dict[str, Any]) -> None:
+    if rule_pack.get("rule_id") != "R-BOQ-01" or not rule_pack.get("version"):
+        raise ConfigurationError("BOQ rule pack needs R-BOQ-01 and a version")
+    if rule_pack.get("sheet_name") != scope_manifest.get("boq_check", {}).get("sheet_name"):
+        raise ConfigurationError("BOQ rule worksheet differs from the configured run scope")
+    if rule_pack.get("rounding_source") != "amount_cell_number_format":
+        raise ConfigurationError("BOQ rounding must be read from the source amount-cell format")
+    if int(rule_pack.get("required_evidence_count", 0)) != 3:
+        raise ConfigurationError("R-BOQ-01 requires exactly three cited cells per assessed row")
+    if int(rule_pack.get("header_scan_rows", 0)) < 1:
+        raise ConfigurationError("BOQ rule must scan at least one header row")
+    headers = rule_pack.get("headers")
+    if not isinstance(headers, dict):
+        raise ConfigurationError("BOQ rule must configure source header labels")
+    for field in ("description", "quantity", "rate", "amount"):
+        if not headers.get(field):
+            raise ConfigurationError(f"BOQ rule is missing header aliases for {field}")

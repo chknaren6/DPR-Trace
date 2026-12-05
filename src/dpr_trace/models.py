@@ -59,6 +59,9 @@ class Evidence:
     table_id: str | None = None
     row_id: str | None = None
     row_bbox: tuple[float, float, float, float] | None = None
+    worksheet_name: str | None = None
+    cell_ref: str | None = None
+    formula_text: str | None = None
 
 
 @dataclass(frozen=True)

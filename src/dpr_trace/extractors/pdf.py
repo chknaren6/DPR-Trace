@@ -1,6 +1,7 @@
 """PDF inspection and page-span extraction with PyMuPDF coordinates."""
 
 from io import BytesIO
+from hashlib import sha256
 
 import fitz
 import pdfplumber

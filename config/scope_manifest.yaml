@@ -2,6 +2,11 @@ schema_version: dpr-trace-scope-v1.0
 project_reference: NH-753B
 rule_pack_version: prototype-pack-v1.0
 
+boq_check:
+  source_inventory_id: nh753b_cost_estimate_roadworks_r4
+  sheet_name: Abs-MCW(RE)
+  validation_scope: One configured abstract-sheet worksheet only
+
 source_ids_by_role:
   main_report: nh753b_main_report_r1
   schedule_b: nh753b_schedule_b
@@ -73,7 +78,7 @@ coverage_only_checks:
     rule_version: 1.0.0
     label: BOQ arithmetic
     reason: NO_BOQ_WORKBOOK_IN_RUN
-    summary: No BOQ workbook was selected for this validation run.
+    summary: No hash-verified BOQ workbook was selected for this validation run.
   - check_id: R-COMP-01
     rule_version: 1.0.0
     label: Completeness

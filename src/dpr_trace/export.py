@@ -245,23 +245,30 @@ def render_review_pdf(package: dict[str, Any]) -> bytes:
             para("Extracted -> normalized", small_style),
             para("Source row text", small_style),
         ]]
-        for side, evidence_item in zip(("A", "B"), linked_evidence):
+        for index, evidence_item in enumerate(linked_evidence, start=1):
             if not evidence_item:
                 continue
             source = next((
                 item for item in sources
                 if item.get("source_file_id") == evidence_item.get("source_file_id")
             ), {})
-            location = (
-                f"{source.get('file_name', evidence_item.get('source_file_id'))}, "
-                f"PDF p.{evidence_item.get('page')}, {evidence_item.get('locator')}"
-            )
+            if evidence_item.get("worksheet_name"):
+                location = (
+                    f"{source.get('file_name', evidence_item.get('source_file_id'))}, "
+                    f"worksheet {evidence_item.get('worksheet_name')}, "
+                    f"cell {evidence_item.get('cell_ref')}"
+                )
+            else:
+                location = (
+                    f"{source.get('file_name', evidence_item.get('source_file_id'))}, "
+                    f"PDF p.{evidence_item.get('page')}, {evidence_item.get('locator')}"
+                )
             value = (
                 f"{evidence_item.get('raw_value')} → "
                 f"{evidence_item.get('normalized_value')} {evidence_item.get('unit') or ''}"
             )
             evidence_rows.append([
-                para(side, small_style),
+                para(str(index), small_style),
                 para(location, small_style),
                 para(value, small_style),
                 para(evidence_item.get("snippet_text") or "Not retained", small_style),

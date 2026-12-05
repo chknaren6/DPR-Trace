@@ -10,7 +10,9 @@ from typing import Any
 
 import fitz
 
+from dpr_trace.configuration import validate_boq_rule
 from dpr_trace.adapters.pdf_tables import StructureRow, TableExtraction, extract_configured_table
+from dpr_trace.adapters.excel_boq import BoqRow, extract_boq_rows
 from dpr_trace.citations import validate_evidence_reference
 from dpr_trace.matching import pair_rows
 from dpr_trace.models import (
@@ -19,7 +21,6 @@ from dpr_trace.models import (
     CheckRunResult,
     Evidence,
     Finding,
-    MatchStatus,
     ReviewStatus,
     SourceFile,
 )
@@ -46,6 +47,8 @@ def run_configured_validation(
     scope_manifest: dict[str, Any],
     rule_config: dict[str, Any],
     project_reference: str | None = None,
+    boq_input: tuple[SourceFile, bytes] | None = None,
+    boq_rule_config: dict[str, Any] | None = None,
 ) -> ValidationBundle:
     """Run the configured comparisons after source role/hash/page verification."""
     sources_by_id = {
@@ -74,6 +77,37 @@ def run_configured_validation(
         source_files.append(source_file)
         source_by_role[role] = source_file
         source_content_by_id[source_file.source_file_id] = content
+
+    boq_scope = scope_manifest.get("boq_check")
+    boq_source: SourceFile | None = None
+    if boq_input is not None:
+        if not boq_scope:
+            raise ValueError("BOQ workbook supplied but no BOQ check is configured in scope.")
+        if boq_rule_config is None:
+            raise ValueError("BOQ workbook supplied but the R-BOQ-01 rule pack is unavailable.")
+        validate_boq_rule(boq_rule_config, scope_manifest)
+        inventory_by_id = {
+            item["source_id"]: item for item in source_manifest.get("inventory", [])
+        }
+        inventory_item = inventory_by_id.get(boq_scope.get("source_inventory_id"))
+        if inventory_item is None:
+            raise ValueError("Configured BOQ workbook is missing from the source inventory.")
+        boq_source, boq_content = boq_input
+        if boq_source.file_hash != inventory_item["sha256"]:
+            raise ValueError(
+                "SOURCE_HASH_MISMATCH for BOQ workbook: uploaded file does not match the "
+                "inventoried source version. Update the manifest for a new source version."
+            )
+        if boq_source.file_name != inventory_item["file_name"]:
+            raise ValueError("BOQ_FILENAME_MISMATCH for the inventoried workbook.")
+        if boq_source.file_type.casefold() != "xlsx" or boq_source.page_count != 0:
+            raise ValueError("BOQ source metadata must describe an XLSX workbook with page_count=0.")
+        if boq_source.source_file_id != f"sf_{boq_source.file_hash}":
+            raise ValueError("SOURCE_FILE_ID_MISMATCH for the BOQ workbook.")
+        if boq_source.file_hash != sha256_bytes(boq_content):
+            raise ValueError("SOURCE_VERSION_HASH_MISMATCH for the BOQ workbook.")
+        source_files.append(boq_source)
+        source_content_by_id[boq_source.source_file_id] = boq_content
 
     run = create_check_run(
         tuple(source_files),
@@ -187,7 +221,52 @@ def run_configured_validation(
                 },
             ))
 
+    if boq_source is not None and boq_rule_config is not None and boq_scope is not None:
+        boq_extraction = extract_boq_rows(
+            boq_source,
+            source_content_by_id[boq_source.source_file_id],
+            boq_rule_config,
+        )
+        for row in boq_extraction.rows:
+            evidence_by_id.update({item.evidence_id: item for item in row.evidence})
+            result = _check_boq_row(run, row, boq_rule_config, boq_source)
+            results.append(result)
+            if result.outcome == CheckOutcome.FINDING:
+                findings.append(Finding(
+                    finding_id=f"finding_{uuid4().hex}",
+                    result_id=result.result_id,
+                    impact_type="Quantity-Cost",
+                    severity="PENDING_OFFICER_ASSESSMENT",
+                    suggested_action=(
+                        "Review the cited quantity, rate and amount cells and confirm the "
+                        "source calculation and displayed precision."
+                    ),
+                    review_status=ReviewStatus.OPEN,
+                    match_basis={
+                        "match_status": "NOT_APPLICABLE",
+                        "basis": "Single-row arithmetic check; no cross-document identity match.",
+                    },
+                ))
+        if not boq_extraction.rows:
+            results.append(_not_assessed_result(
+                run=run,
+                rule_config=boq_rule_config,
+                reason=(boq_extraction.warnings[0] if boq_extraction.warnings else "NO_ITEM_ROWS_FOUND"),
+                summary=(
+                    f"BOQ arithmetic not assessed for worksheet {boq_extraction.sheet_name}: "
+                    "no usable item rows were extracted."
+                ),
+                evidence_ids=(),
+                details={
+                    "worksheet": boq_extraction.sheet_name,
+                    "header_row": boq_extraction.header_row,
+                    "warnings": list(boq_extraction.warnings),
+                },
+            ))
+
     for coverage_spec in scope_manifest.get("coverage_only_checks", []):
+        if boq_source is not None and coverage_spec.get("check_id") == "R-BOQ-01":
+            continue
         results.append(_coverage_result(run, coverage_spec))
 
     coverage = {outcome.value: 0 for outcome in CheckOutcome}
@@ -201,6 +280,95 @@ def run_configured_validation(
         evidence=tuple(evidence_by_id.values()),
         coverage=coverage,
     )
+
+
+def _check_boq_row(
+    run: CheckRun,
+    row: BoqRow,
+    rule_config: dict[str, Any],
+    source: SourceFile,
+) -> CheckRunResult:
+    evidence_ids = tuple(item.evidence_id for item in row.evidence)
+    required_count = int(rule_config.get("required_evidence_count", 3))
+    details: dict[str, Any] = {
+        "worksheet": row.evidence[0].worksheet_name if row.evidence else rule_config["sheet_name"],
+        "row_number": row.row_number,
+        "item_identifier": row.item_identifier,
+        "description": row.description,
+        "formula": "quantity × rate",
+        "rounding_places": row.rounding_places,
+        "rounding_basis": "Displayed precision from the source amount-cell number format.",
+        "extraction_issues": list(row.extraction_issues),
+        "source_hash": source.file_hash,
+    }
+    citation_issues = _boq_citation_issues(row, source)
+    if len(evidence_ids) != required_count:
+        return _not_assessed_result(
+            run, rule_config, "EVIDENCE_CARDINALITY",
+            f"R-BOQ-01 needs {required_count} cited cells (quantity, rate and amount); "
+            f"this row produced {len(evidence_ids)}.", evidence_ids, details,
+        )
+    if citation_issues:
+        details["citation_issues"] = citation_issues
+        return _not_assessed_result(
+            run, rule_config, "CITATION_INVALID",
+            "Workbook cell citation validation failed; arithmetic was not assessed.",
+            evidence_ids, details,
+        )
+    if row.extraction_issues:
+        return _not_assessed_result(
+            run, rule_config, row.extraction_issues[0],
+            "A required BOQ value or source precision could not be verified.",
+            evidence_ids, details,
+        )
+
+    from decimal import Decimal, ROUND_HALF_UP
+
+    quantum = Decimal(1).scaleb(-int(row.rounding_places or 0))
+    calculated = (row.quantity * row.rate).quantize(quantum, rounding=ROUND_HALF_UP)
+    displayed_amount = row.amount.quantize(quantum, rounding=ROUND_HALF_UP)
+    details.update({
+        "quantity": str(row.quantity),
+        "rate": str(row.rate),
+        "calculated_amount": str(calculated),
+        "source_amount": str(displayed_amount),
+        "amount_delta": str(abs(calculated - displayed_amount)),
+    })
+    outcome = CheckOutcome.PASS if calculated == displayed_amount else CheckOutcome.FINDING
+    return CheckRunResult(
+        result_id=f"cr_{uuid4().hex}",
+        run_id=run.run_id,
+        check_id=str(rule_config["rule_id"]),
+        rule_id=str(rule_config["rule_id"]),
+        rule_version=str(rule_config["version"]),
+        outcome=outcome,
+        evidence_ids=evidence_ids,
+        summary=(
+            f"BOQ row {row.row_number}: {row.quantity} × {row.rate} = {calculated}; "
+            f"source amount {displayed_amount} (precision {row.rounding_places} dp)."
+        ),
+        details=details,
+    )
+
+
+def _boq_citation_issues(row: BoqRow, source: SourceFile) -> list[str]:
+    issues: list[str] = []
+    for evidence in row.evidence:
+        expected = sha256("|".join((
+            source.file_hash,
+            evidence.worksheet_name or "",
+            evidence.cell_ref or "",
+            evidence.locator.rsplit("(", maxsplit=1)[-1].rstrip(")"),
+            evidence.raw_value,
+            evidence.formula_text or "",
+        )).encode("utf-8")).hexdigest()
+        if source.file_hash != evidence.source_file_id.removeprefix("sf_"):
+            issues.append(f"SOURCE_FILE_HASH_MISMATCH:{evidence.evidence_id}")
+        if evidence.evidence_hash != expected or evidence.evidence_id != f"ev_{expected}":
+            issues.append(f"EVIDENCE_HASH_MISMATCH:{evidence.evidence_id}")
+        if evidence.page != 0 or not evidence.worksheet_name or not evidence.cell_ref:
+            issues.append(f"WORKBOOK_LOCATOR_INVALID:{evidence.evidence_id}")
+    return issues
 
 
 def create_check_run(

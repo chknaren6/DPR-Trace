@@ -8,6 +8,7 @@ An evidence-linked validation module for selected DPR technical schedules. The p
 - Coordinate-aware chainage extraction from configured, anchored table segments. Evidence retains the raw value, normalized metres, page, table/row, exact value bounding box, row context crop, extraction method and quality reason.
 - Rule-specific structure matching from `config/rules/r-ch-01.yaml`. Chainage is explicitly excluded from identity. Available identity fields are evaluated per pair; repeated LVUP identities remain candidate matches, and ambiguous rows are not silently paired as confirmed.
 - Deterministic R-CH-01 comparison with citation and two-source cardinality gates. A broken source hash, page, value citation or bounding box blocks assessment.
+- Optional R-BOQ-01 arithmetic for one explicitly configured, hash-verified workbook worksheet. Each assessed row requires three cell citations (quantity, rate, amount); calculation uses `Decimal` and the amount cell's displayed precision. The workbook does not enter the default PDF-only run.
 - Coverage results for checks that were not run, a conservative prototype severity policy, officer review events, an optional FTS5 evidence search, and portable JSON/PDF review exports.
 - Optional page discovery that suggests likely table pages from text-layer signals. It never changes the configured scope automatically.
 
@@ -15,9 +16,9 @@ No LLM, embeddings or autonomous agents are in the sample validation path. Struc
 
 ## Current scope
 
-R-CH-01 cross-document chainage checking is the only implemented technical rule. The sample scope is declared in `config/scope_manifest.yaml`; source filenames, hashes and page counts are declared in `data/manifest.json`; identity and matching policy are declared in `config/rules/r-ch-01.yaml`.
+R-CH-01 cross-document chainage checking is the primary cross-document rule. R-BOQ-01 is an optional arithmetic check limited to the single configured abstract worksheet; it does not validate workbook subtotals, the full estimate, duplicate items or quantities across documents. Sample scope and source inventory are configuration-driven in `config/`, `data/manifest.json` and `config/rules/`.
 
-The cost-estimate workbook is recorded in the local source inventory with its hash and worksheet names, but it is not loaded into a validation run and BOQ arithmetic is not implemented. Completeness and code compliance are `NOT_ASSESSED` unless a source-defined checklist or exact clause text/version is configured. The code-compliance verdict remains abstained when its reference is absent.
+The inventoried cost-estimate workbook is optional. When selected, the app verifies its exact hash and filename, loads only the configured worksheet, and records worksheet/cell references plus formula metadata. In the supplied sample, 17 rows were assessed and reconciled at the amount cells' displayed precision. This is a result count for that configured sheet, not an extraction-accuracy claim. Without the workbook, BOQ remains `NOT_ASSESSED`. Completeness and code compliance remain `NOT_ASSESSED` unless a source-defined checklist or exact clause text/version is configured. The code-compliance verdict remains abstained when its reference is absent.
 
 Severity is not inferred from chainage distance. Candidate-match conflicts remain pending officer assessment. The policy at `config/rules/severity_policy_prototype_v1.0.md` is prototype-owned and is not NHAI-approved.
 
@@ -49,7 +50,7 @@ Open `http://127.0.0.1:8501`. The app is bound to loopback for local demonstrati
 
 ## Verification
 
-The committed suite uses synthetic PDFs only:
+The committed suite uses synthetic PDFs and generated workbooks only:
 
 ```bash
 PYTHONPATH=src python -m unittest discover -s tests -v

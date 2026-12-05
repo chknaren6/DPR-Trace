@@ -25,7 +25,8 @@
       "archive_group": "PATSC Documents",
       "sha256": "af1d662d68baf03a233fab545f80c8f957f764bc9eb588ea5d32e26440ba8e70",
       "file_type": "xlsx",
-      "included_in_run": false,
+      "available_for_optional_validation": true,
+      "included_in_default_run": false,
       "sheet_names": [
         "Normative",
         "RECAP (HAM)",

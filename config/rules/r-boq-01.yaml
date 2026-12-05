@@ -1,0 +1,15 @@
+rule_id: R-BOQ-01
+version: 1.0.0
+severity_policy_version: severity-policy-prototype-v1.0
+sheet_name: Abs-MCW(RE)
+header_scan_rows: 20
+headers:
+  item_identifier: ["sr. no.", "sr no.", "item no", "item number"]
+  description: ["description of items", "description", "item"]
+  quantity: ["quantity", "qty", "qty."]
+  quantity_unit: ["unit", "unit."]
+  rate: ["rate"]
+  rate_unit: ["unit", "unit.", "per"]
+  amount: ["amount"]
+required_evidence_count: 3
+rounding_source: amount_cell_number_format

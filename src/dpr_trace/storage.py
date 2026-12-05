@@ -28,12 +28,15 @@ CREATE TABLE IF NOT EXISTS source_file (
 CREATE TABLE IF NOT EXISTS evidence (
     evidence_id TEXT PRIMARY KEY,
     source_file_id TEXT NOT NULL REFERENCES source_file(source_file_id),
-    page INTEGER NOT NULL CHECK (page >= 1),
+    page INTEGER NOT NULL CHECK (page >= 0),
     locator TEXT NOT NULL,
     table_id TEXT,
     row_id TEXT,
     bbox_json TEXT,
     row_bbox_json TEXT,
+    worksheet_name TEXT,
+    cell_ref TEXT,
+    formula_text TEXT,
     raw_value TEXT NOT NULL,
     normalized_value TEXT,
     unit TEXT,
@@ -130,11 +133,15 @@ def initialize_database(path: str | Path) -> None:
     try:
         with connection:
             connection.executescript(SCHEMA)
+            _migrate_evidence_page_zero(connection)
             _ensure_column(connection, "evidence", "crop_reference", "TEXT")
             _ensure_column(connection, "evidence", "snippet_text", "TEXT")
             _ensure_column(connection, "evidence", "table_id", "TEXT")
             _ensure_column(connection, "evidence", "row_id", "TEXT")
             _ensure_column(connection, "evidence", "row_bbox_json", "TEXT")
+            _ensure_column(connection, "evidence", "worksheet_name", "TEXT")
+            _ensure_column(connection, "evidence", "cell_ref", "TEXT")
+            _ensure_column(connection, "evidence", "formula_text", "TEXT")
             _ensure_column(connection, "check_run_result", "match_status", "TEXT")
             _ensure_column(connection, "check_run_result", "verdict_status", "TEXT")
             _ensure_column(connection, "check_run_result", "verdict_abstention_reason", "TEXT")
@@ -145,6 +152,12 @@ def initialize_database(path: str | Path) -> None:
                 "TEXT NOT NULL DEFAULT 'severity-policy-prototype-v1.0'",
             )
             _ensure_column(connection, "review_event", "supersedes_event_id", "TEXT")
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_evidence_source_page ON evidence(source_file_id, page)"
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_evidence_normalized ON evidence(normalized_value)"
+            )
             _ensure_fts(connection)
     finally:
         connection.close()
@@ -176,6 +189,79 @@ def _ensure_column(
     columns = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
     if column not in columns:
         connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
+
+
+def _migrate_evidence_page_zero(connection: sqlite3.Connection) -> None:
+    """Rebuild earlier evidence tables so workbook evidence can use page=0."""
+    row = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='evidence'"
+    ).fetchone()
+    if row is None or "page >= 1" not in str(row[0]):
+        return
+    old_columns = {
+        item[1] for item in connection.execute("PRAGMA table_info(evidence)").fetchall()
+    }
+    retained_columns = (
+        "evidence_id", "source_file_id", "page", "locator", "table_id", "row_id",
+        "bbox_json", "row_bbox_json", "worksheet_name", "cell_ref", "formula_text",
+        "raw_value", "normalized_value", "unit", "extraction_method",
+        "extraction_quality", "quality_reason", "crop_reference", "snippet_text",
+        "evidence_hash",
+    )
+    projection = ", ".join(
+        column if column in old_columns else "NULL"
+        for column in retained_columns
+    )
+    connection.execute("PRAGMA foreign_keys = OFF")
+    connection.executescript(
+        f"""
+        BEGIN IMMEDIATE;
+        ALTER TABLE result_evidence RENAME TO result_evidence_before_sheet_locations;
+        ALTER TABLE evidence RENAME TO evidence_before_sheet_locations;
+        CREATE TABLE evidence (
+            evidence_id TEXT PRIMARY KEY,
+            source_file_id TEXT NOT NULL REFERENCES source_file(source_file_id),
+            page INTEGER NOT NULL CHECK (page >= 0),
+            locator TEXT NOT NULL,
+            table_id TEXT,
+            row_id TEXT,
+            bbox_json TEXT,
+            row_bbox_json TEXT,
+            worksheet_name TEXT,
+            cell_ref TEXT,
+            formula_text TEXT,
+            raw_value TEXT NOT NULL,
+            normalized_value TEXT,
+            unit TEXT,
+            extraction_method TEXT NOT NULL,
+            extraction_quality TEXT NOT NULL CHECK (extraction_quality IN ('HIGH','MEDIUM','LOW')),
+            quality_reason TEXT NOT NULL,
+            crop_reference TEXT,
+            snippet_text TEXT,
+            evidence_hash TEXT NOT NULL
+        );
+        INSERT INTO evidence (
+            evidence_id, source_file_id, page, locator, table_id, row_id,
+            bbox_json, row_bbox_json, worksheet_name, cell_ref, formula_text,
+            raw_value, normalized_value, unit, extraction_method,
+            extraction_quality, quality_reason, crop_reference, snippet_text, evidence_hash
+        )
+        SELECT {projection}
+        FROM evidence_before_sheet_locations;
+        CREATE TABLE result_evidence (
+            result_id TEXT NOT NULL REFERENCES check_run_result(result_id),
+            evidence_id TEXT NOT NULL REFERENCES evidence(evidence_id),
+            side TEXT NOT NULL,
+            PRIMARY KEY (result_id, evidence_id, side)
+        );
+        INSERT INTO result_evidence (result_id, evidence_id, side)
+        SELECT result_id, evidence_id, side FROM result_evidence_before_sheet_locations;
+        DROP TABLE result_evidence_before_sheet_locations;
+        DROP TABLE evidence_before_sheet_locations;
+        COMMIT;
+        """
+    )
+    connection.execute("PRAGMA foreign_keys = ON")
 
 
 def _ensure_fts(connection: sqlite3.Connection) -> None:
@@ -245,10 +331,10 @@ def save_validation_bundle(path: str | Path, bundle: Any) -> None:
             connection.execute(
                 """INSERT OR IGNORE INTO evidence
                    (evidence_id, source_file_id, page, locator, table_id, row_id,
-                    bbox_json, row_bbox_json, raw_value,
+                    bbox_json, row_bbox_json, worksheet_name, cell_ref, formula_text, raw_value,
                     normalized_value, unit, extraction_method, extraction_quality,
                     quality_reason, crop_reference, snippet_text, evidence_hash)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     evidence.evidence_id,
                     evidence.source_file_id,
@@ -258,6 +344,9 @@ def save_validation_bundle(path: str | Path, bundle: Any) -> None:
                     evidence.row_id,
                     bbox_json,
                     row_bbox_json,
+                    evidence.worksheet_name,
+                    evidence.cell_ref,
+                    evidence.formula_text,
                     evidence.raw_value,
                     str(evidence.normalized_value)
                     if evidence.normalized_value is not None
@@ -516,6 +605,8 @@ def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
             record["row_bbox"] = (
                 json.loads(record.pop("row_bbox_json")) if record["row_bbox_json"] else None
             )
+            record.pop("bbox_json", None)
+            record.pop("row_bbox_json", None)
             if record.get("normalized_value") is not None and record.get("unit") == "m":
                 try:
                     record["normalized_value"] = int(record["normalized_value"])
