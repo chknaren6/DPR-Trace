@@ -330,6 +330,24 @@ def main() -> None:
         st.error(f"Could not load the saved run: {exc}")
         return
 
+    selected_source_hashes = {
+        source.file_hash for source, _ in source_inputs.values()
+    }
+    if boq_input is not None:
+        selected_source_hashes.add(boq_input[0].file_hash)
+    saved_source_hashes = {
+        item["file_hash"] for item in package["source_files"]
+    }
+    if (
+        selected_source_hashes != saved_source_hashes
+        or package["run"]["rule_pack_version"] != scope_manifest.get("rule_pack_version")
+    ):
+        st.info(
+            "The selected saved result belongs to a different source set or rule pack. "
+            "Run validation again to review the currently selected files."
+        )
+        return
+
     _render_run(package, content_by_source, source_manifest)
 
 

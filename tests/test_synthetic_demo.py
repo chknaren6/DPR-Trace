@@ -157,6 +157,22 @@ class SyntheticDemoTest(unittest.TestCase):
                     "Synthetic workflow check; officer resolution required.",
                 ))
 
+                app.file_uploader[1].set_value(None).run()
+                self.assertFalse(app.exception)
+                self.assertTrue(any(
+                    "different source set or rule pack" in item.value
+                    for item in app.info
+                ))
+                self.assertFalse(any(
+                    item.value == "3 · Review this run" for item in app.subheader
+                ))
+                app.file_uploader[1].set_value((
+                    "Synthetic Cost Estimate.xlsx",
+                    (input_dir / "Synthetic Cost Estimate.xlsx").read_bytes(),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )).run()
+                self.assertFalse(app.exception)
+
                 foreign_pdf = fitz.open()
                 foreign_page = foreign_pdf.new_page()
                 foreign_page.insert_text((50, 50), "Unlisted synthetic file")
