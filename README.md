@@ -1,108 +1,97 @@
 # DPR Trace
 
-An evidence-linked validation module for selected DPR technical schedules. The prototype is built around one rule: **every result must be reproducible from cited source evidence and a versioned rule.** It supports review; it does not decide which conflicting source governs.
+An evidence-linked validation workbench for highway DPR appraisal. The prototype is built around one rule: **every result must be reproducible from cited source evidence and a versioned rule.** It extracts, cross-checks and cites; the officer verifies and decides.
 
-## What works in this prototype
+## What it checks
 
-- Manifest-scoped PDF ingestion with SHA-256 and page-count verification. A changed source file is rejected until a new source version and scope are configured.
-- Coordinate-aware chainage extraction from configured, anchored table segments. Evidence retains the raw value, normalized metres, page, table/row, exact value bounding box, row context crop, extraction method and quality reason.
-- Rule-specific structure matching from `config/rules/r-ch-01.yaml`. Chainage is explicitly excluded from identity. Available identity fields are evaluated per pair; repeated LVUP identities remain candidate matches, and ambiguous rows are not silently paired as confirmed.
-- Deterministic R-CH-01 comparison with citation and two-source cardinality gates. A broken source hash, page, value citation or bounding box blocks assessment.
-- Optional R-BOQ-01 arithmetic for one explicitly configured, hash-verified workbook worksheet. Each assessed row requires three cell citations (quantity, rate, amount); calculation uses `Decimal` and the amount cell's displayed precision. The workbook does not enter the default PDF-only run.
-- Coverage results for checks that were not run, a conservative prototype severity policy, officer review events, an optional FTS5 evidence search, and portable JSON/PDF review exports.
-- Optional page discovery that suggests likely table pages from text-layer signals. It never changes the configured scope automatically.
+Six deterministic check families run over one evidence model on configured digital-PDF table segments and the cost-estimate workbook:
 
-No LLM, embeddings or autonomous agents are in the sample validation path. Structured extraction feeds bounded Python components: Adapter → Matcher → Checker → Presenter. Semantic retrieval may be explored offline later; it cannot confirm identity or determine a check result.
+| Rule | Check | Identity basis |
+| --- | --- | --- |
+| R-CH-01 | Chainage parity between report and schedule rows | structure type + span (tested field excluded) |
+| R-ST-01 | Span-arrangement parity | structure type + chainage |
+| R-PR-01 | Presence parity — record exists in both documents | structure type + chainage |
+| R-CNT-01 | Declared totals vs each other and vs extracted detail-row counts | summary-table lines, citation-verified |
+| R-COV-01 | Table coverage: row-sequence continuity, declared-nil verification | per-table |
+| R-BOQ-01 / R-BOQ-02 | Quantity × rate recalculation at displayed precision; stated-total recomputation and duplicate items | worksheet cell evidence |
 
-## Current scope
+Unmatched rows surface as Record-Completeness findings — they are never silently dropped. Confirmed presence/count/arithmetic failures classify **Major** under the versioned prototype severity policy; chainage conflicts on sequence-candidate pairs stay `PENDING_OFFICER_ASSESSMENT` because the system cannot confirm which source governs.
 
-R-CH-01 cross-document chainage checking is the primary cross-document rule. R-BOQ-01 is an optional arithmetic check limited to the single configured abstract worksheet; it does not validate workbook subtotals, the full estimate, duplicate items or quantities across documents. Sample scope and source inventory are configuration-driven in `config/`, `data/manifest.json` and `config/rules/`.
+## Evidence model
 
-The inventoried cost-estimate workbook is optional. When selected, the app verifies its exact hash and filename, loads only the configured worksheet, and records worksheet/cell references plus formula metadata. In the supplied sample, 17 rows were assessed and reconciled at the amount cells' displayed precision. This is a result count for that configured sheet, not an extraction-accuracy claim. Without the workbook, BOQ remains `NOT_ASSESSED`. Completeness and code compliance remain `NOT_ASSESSED` unless a source-defined checklist or exact clause text/version is configured. The code-compliance verdict remains abstained when its reference is absent.
+- Manifest-scoped ingestion: every source is SHA-256 + page-count verified; unknown bytes are rejected before extraction.
+- Coordinate-aware extraction across 22 anchored table segments: raw value, normalized metres, page/table/row, exact cell bbox, row context, extraction method and quality reason.
+- Rule-specific matching: the tested field is always excluded from identity. Unique pairs confirm; repeated signatures pair only as sequence candidates at equal row counts.
+- A citation gate runs before every comparison: source bytes, evidence hashes, page ranges, bbox bounds and raw-value presence. Failures yield `NOT_ASSESSED`, never a guessed finding.
+- Every finding carries a template-drafted observation — deficiency, both values, both cited locations, suggested compliance action — marked for officer approval.
+- Runs persist to SQLite (append-only review events, FTS5 evidence search) with per-phase profiling (pages/tables/rows/phase seconds); exports are schema-validated JSON and PDF.
 
-A local, hand-checked control set is used to measure the configured BOQ worksheet separately from the arithmetic result. The latest run scored 51/51 cells for extracted values, 51/51 worksheet/cell/row locators, 17/17 amount formula references and 17/17 recalculated amounts. These denominators apply only to the listed cells and rows in that one worksheet; they are not whole-DPR accuracy claims. The BOQ control set is sample-derived, excluded from Git, and must remain local under the Hackathon material-use restriction.
+## Sample run (NH753B: Main Report + Schedule B + cost estimate)
 
-Severity is not inferred from chainage distance. Candidate-match conflicts remain pending officer assessment. The policy at `config/rules/severity_policy_prototype_v1.0.md` is prototype-owned and is not NHAI-approved.
+**147 check results in ~21 s: 133 PASS · 12 findings · 2 NOT_ASSESSED** — 22 tables, 249 rows, 138 pages.
 
-## Validation records and exports
+The findings are real properties of the sample documents:
 
-SQLite stores source files, evidence, check runs, results, findings and review events. Review events are append-only; a later event can refer to the event it supersedes. A reviewer decision and its event are written atomically. FTS5 is only a workbench search aid; the same search falls back to SQLite `LIKE` if FTS5 is unavailable.
+- 5 minor intersections in Schedule B §3.1.2 absent from Main Report Table 6-15 (Major, Record-Completeness)
+- 4 declared-count conflicts between MR Table 6-8 and SB §7.7, including the report's 11-PUP declaration contradicting its own 12 detail rows (Major)
+- 2 chainage candidate conflicts, 5 m deltas, pending officer identity review
+- 1 stated BOQ total off by ₹0.02 vs the recomputed item sum (Major, Quantity-Cost)
 
-The Portable Review Package is validated against `schemas/review_package_v1.json` before JSON or PDF export. It is a self-contained review artifact, not an NHAI ingestion contract or a live integration.
+The 2 `NOT_ASSESSED` are code-compliance and checklist checks that abstain with documented reasons — no clause text or checklist exists in the sources.
+
+## Workbench
+
+Streamlit app with six views: **Overview** (counts, coverage, run profile), **Explore evidence** (search, filters, cited PDF crops), **Drawing scan** (OpenCV/text-layer region detection on any drawing page — detection aid only), **Copilot** (citation-only Q&A over run data; answers "not in evidence" rather than guessing), **Officer review** (draft observations, persisted decisions), **Export package**.
 
 ## Run locally
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate
 pip install -e .
 python scripts/prepare_sample.py "/path/to/downloaded-sample.zip" --include-inventory
-python scripts/validate_run.py --input-dir sample_data/private
-streamlit run src/dpr_trace/app.py
-```
-
-`prepare_sample.py` extracts only hash-listed PDFs by default. `--include-inventory` also extracts files explicitly marked available for optional validation, including the inventoried workbook. `validate_run.py` runs the manifest-scoped checks without the UI and writes a SQLite run plus schema-validated JSON/PDF under ignored `runs/<run_id>/`. Add the exact inventoried workbook to enable R-BOQ-01:
-
-```bash
 python scripts/validate_run.py \
   --input-dir sample_data/private \
   --boq-file "sample_data/private/Cost Estimate - Road works (R4) (15.09.2026).xlsx"
+streamlit run src/dpr_trace/app.py
 ```
 
-The Streamlit app verifies hashes before a run too. The `sample_data/private/` directory, local database, generated review packages and private sample golden set are excluded from Git.
+`prepare_sample.py` extracts only hash-listed files. `validate_run.py` writes `runs/<run_id>/review_package.{json,pdf}` plus the SQLite ledger. Set `DPR_TRACE_PROJECT=/path/to/project` to run the app against a different project directory without relaunching elsewhere.
 
-## Synthetic demo and UI smoke test
+## Batch mode and onboarding
 
-Generate a public-safe demo project containing two one-page synthetic PDFs, a small workbook, and matching source/rule configuration:
+```bash
+python scripts/batch_validate.py --projects-root /path/to/projects
+python scripts/propose_manifest.py "/path/to/new-schedule.pdf"
+```
+
+`batch_validate.py` validates every project folder (each with its own manifest/scope/database) and writes `portfolio_summary.json`. `propose_manifest.py` scans a new PDF's text layer for table captions and drafts scope-manifest entries for officer review — new-DPR onboarding in minutes rather than hand-written YAML.
+
+## Synthetic demo
 
 ```bash
 python scripts/generate_synthetic_demo.py
-cd synthetic_demo
-streamlit run ../src/dpr_trace/app.py
+cd synthetic_demo && streamlit run ../src/dpr_trace/app.py
 ```
 
-The app labels this project as synthetic and accepts only exact manifest-hash matches. The upload audit shows the uploaded filename, hash prefix, detected role and verification status; rejected files cannot be mixed into a run or leave a stale run visible as if it used those files. The Overview adds a result-count chart by check, while Explore evidence adds a chainage profile and filters for source and extraction quality. Neither visualization establishes identity or decides pass/fail.
+Produces a fully synthetic labelled project — generated PDFs, workbook and config — exercising the same pipeline (expected: 4 `PASS`, 3 `FINDING`, 2 `NOT_ASSESSED`). `synthetic_demo/` and `sample_data/` are excluded from Git.
 
-The generated project demonstrates a confirmed chainage `PASS`, two sequence-based candidate matches (one with a chainage conflict), a BOQ arithmetic `PASS` and `FINDING`, plus two `NOT_ASSESSED` coverage checks. These are generated workflow examples, not NHAI findings. `synthetic_demo/` is excluded from Git.
-
-The generator, CLI, UI review decision and export flow are exercised together by a synthetic-only integration test:
+## Docker
 
 ```bash
-PYTHONPATH=src python -m unittest discover -s tests -p 'test_synthetic_demo.py' -v
+docker compose up --build   # serves http://127.0.0.1:8501
 ```
 
-## Local Docker run
-
-```bash
-docker compose up --build
-```
-
-Open `http://127.0.0.1:8501`. The app is bound to loopback for local demonstration. SQLite state persists in the configured Docker volume; source PDFs are processed from the upload request and are not copied into the database. This is a local prototype deployment, not a production NHAI service.
+Local prototype deployment bound to loopback; SQLite state persists in a volume. Not a production NHAI service.
 
 ## Verification
 
-The committed suite uses synthetic PDFs and generated workbooks only:
-
 ```bash
-PYTHONPATH=src python -m unittest discover -s tests -v
+PYTHONPATH=src python -m unittest discover -s tests -v   # 13 tests
+python -m ruff check src tests scripts
 ```
 
-For local sample evaluation, hand-check the extracted fields into `tests/golden_set.json` and compare an exported JSON package:
+A private hand-checked control set (28 chainage fields, 51 BOQ cells) scores 28/28 and 51/51 locally; sample-derived golden files are intentionally excluded from Git under the Hackathon material-use restriction.
 
-```bash
-python scripts/evaluate_golden_set.py /path/to/review-package.json
-```
+## Boundaries
 
-That sample-derived golden file is intentionally ignored by Git under the Hackathon sample-use restriction. The evaluator prints extraction and page/table/row reference counts with denominators; it does not turn those results into general accuracy claims.
-
-The optional BOQ control evaluator is likewise local-only:
-
-```bash
-python scripts/evaluate_boq_golden_set.py /path/to/review-package.json
-```
-
-It checks displayed cell values, cell locators, amount formula references and row arithmetic against `tests/boq_golden_set.json`, which is ignored by Git. The reviewed workbook hash must match `data/manifest.json` before either validation or evaluation.
-
-## Sample material handling
-
-The supplied NHAI material is for Hackathon use only. This repository does not include the sample PDFs, spreadsheets, crops or sample-derived golden sets. Follow the official submission channel's rules for any DPR-derived screenshot or excerpt; use synthetic artifacts in public material unless the official rules explicitly permit otherwise.
+No LLM, embeddings or autonomous agent decides any result — assistive surfaces (drawing-region detection, FTS5 search, citation-only copilot, template observation drafting) read run data but cannot confirm identity, set severity or alter outcomes. Not implemented: OCR, full drawing interpretation, IRC/MoRTH clause verification (no clause text in sources — abstains), schedule-to-BOQ quantity reconciliation, live NHAI integration.
