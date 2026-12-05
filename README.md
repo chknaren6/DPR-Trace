@@ -6,7 +6,9 @@ DPR-Trace is a local-first prototype for checking selected technical schedule va
 
 ## Prototype status
 
-The current skeleton supports local PDF inventory, SHA-256 provenance, page text-span and table-candidate inspection, chainage normalization, rule-specific match profiles, an R-CH-01 comparison function, a SQLite schema and portable JSON serialization. The sample-specific table adapters and end-to-end review workflow are the next build stage.
+The first validation slice now includes a source-specific adapter for the supplied NH-753B Main Report and Schedule B tables. It extracts digital-text chainage rows from the known table pages, keeps page/row/bounding-box provenance, and runs R-CH-01 using independent structure attributes. Flyover rows are paired only when the attributes are unique in the other document; repeated LVUP identities remain sequence-based candidate matches for officer confirmation.
+
+The current build milestone is the extraction and deterministic comparison core. The next milestone is persisting check runs and review events, then wiring those records into the Streamlit workbench and portable package export. The adapter is deliberately scoped to the supplied sample layout; it is not a general-purpose DPR parser.
 
 ## Run locally
 
