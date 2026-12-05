@@ -40,7 +40,10 @@ def synthetic_workbook(amount_format: str = "#,##0.00") -> bytes:
     sheet.append([1, "Synthetic passing item", 2, "m", 10, "INR", 20.00])
     sheet.append([2, "Synthetic mismatch item", 2, "m", 10, "INR", 25.00])
     sheet.append([3, "Synthetic incomplete item", 3, "m", 8, "INR", None])
-    for row in range(2, 5):
+    sheet.append([4, "Synthetic float-cache item", 69.32000000000001, "m", 41599, "INR", 2883642.68])
+    for row in range(2, 6):
+        sheet.cell(row, 3).number_format = "0.00"
+        sheet.cell(row, 5).number_format = "#,##0.00"
         sheet.cell(row, 7).number_format = amount_format
     buffer = BytesIO()
     workbook.save(buffer)
@@ -54,7 +57,7 @@ class BoqArithmeticTest(unittest.TestCase):
         source = source_file_from_bytes("synthetic.xlsx", content, page_count=0)
         extraction = extract_boq_rows(source, content, RULE)
         self.assertEqual(extraction.header_row, 1)
-        self.assertEqual(len(extraction.rows), 3)
+        self.assertEqual(len(extraction.rows), 4)
 
         run = create_check_run((source,), rule_pack_version="synthetic-test-v1.0")
         pass_result = _check_boq_row(run, extraction.rows[0], RULE, source)
@@ -68,6 +71,13 @@ class BoqArithmeticTest(unittest.TestCase):
         self.assertEqual(finding_result.details["source_amount"], "25.00")
         self.assertEqual(incomplete_result.outcome, CheckOutcome.NOT_ASSESSED)
         self.assertEqual(incomplete_result.not_assessed_reason, "EVIDENCE_CARDINALITY")
+        float_cache_result = _check_boq_row(run, extraction.rows[3], RULE, source)
+        self.assertEqual(float_cache_result.outcome, CheckOutcome.PASS)
+        normalized_quantity = next(
+            item.normalized_value for item in extraction.rows[3].evidence
+            if item.cell_ref.startswith("C")
+        )
+        self.assertEqual(normalized_quantity, "69.32")
 
     def test_hash_mismatch_is_rejected_before_extraction(self) -> None:
         content = synthetic_workbook()

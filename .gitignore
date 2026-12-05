@@ -25,6 +25,7 @@ build/
 /artifacts/
 /tests/golden_set.json
 /tests/golden_set.local.json
+/tests/boq_golden_set.json
 
 # Local planning documents are intentionally not part of the GitHub source commit.
 /docs/*.md

@@ -20,6 +20,8 @@ R-CH-01 cross-document chainage checking is the primary cross-document rule. R-B
 
 The inventoried cost-estimate workbook is optional. When selected, the app verifies its exact hash and filename, loads only the configured worksheet, and records worksheet/cell references plus formula metadata. In the supplied sample, 17 rows were assessed and reconciled at the amount cells' displayed precision. This is a result count for that configured sheet, not an extraction-accuracy claim. Without the workbook, BOQ remains `NOT_ASSESSED`. Completeness and code compliance remain `NOT_ASSESSED` unless a source-defined checklist or exact clause text/version is configured. The code-compliance verdict remains abstained when its reference is absent.
 
+A local, hand-checked control set is used to measure the configured BOQ worksheet separately from the arithmetic result. The latest run scored 51/51 cells for extracted values, 51/51 worksheet/cell/row locators, 17/17 amount formula references and 17/17 recalculated amounts. These denominators apply only to the listed cells and rows in that one worksheet; they are not whole-DPR accuracy claims. The BOQ control set is sample-derived, excluded from Git, and must remain local under the Hackathon material-use restriction.
+
 Severity is not inferred from chainage distance. Candidate-match conflicts remain pending officer assessment. The policy at `config/rules/severity_policy_prototype_v1.0.md` is prototype-owned and is not NHAI-approved.
 
 ## Validation records and exports
@@ -73,6 +75,14 @@ python scripts/evaluate_golden_set.py /path/to/review-package.json
 
 That sample-derived golden file is intentionally ignored by Git under the Hackathon sample-use restriction. The evaluator prints extraction and page/table/row reference counts with denominators; it does not turn those results into general accuracy claims.
 
+The optional BOQ control evaluator is likewise local-only:
+
+```bash
+python scripts/evaluate_boq_golden_set.py /path/to/review-package.json
+```
+
+It checks displayed cell values, cell locators, amount formula references and row arithmetic against `tests/boq_golden_set.json`, which is ignored by Git. The reviewed workbook hash must match `data/manifest.json` before either validation or evaluation.
+
 ## Sample material handling
 
-The supplied NHAI material is for Hackathon use only. This repository does not include the sample PDFs, spreadsheets, crops or a sample-derived golden set. Follow the official submission channel's rules for any DPR-derived screenshot or excerpt; use synthetic artifacts in public material unless the official rules explicitly permit otherwise.
+The supplied NHAI material is for Hackathon use only. This repository does not include the sample PDFs, spreadsheets, crops or sample-derived golden sets. Follow the official submission channel's rules for any DPR-derived screenshot or excerpt; use synthetic artifacts in public material unless the official rules explicitly permit otherwise.

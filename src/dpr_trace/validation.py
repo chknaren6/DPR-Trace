@@ -296,6 +296,7 @@ def _check_boq_row(
         "item_identifier": row.item_identifier,
         "description": row.description,
         "formula": "quantity × rate",
+        "normalization_rule": "EXCEL_NUMBER_FORMAT_PRECISION_V1",
         "rounding_places": row.rounding_places,
         "rounding_basis": "Displayed precision from the source amount-cell number format.",
         "extraction_issues": list(row.extraction_issues),

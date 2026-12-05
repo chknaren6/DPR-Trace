@@ -96,7 +96,7 @@ def extract_boq_rows(
                 if displayed_value is None:
                     continue
                 raw_value = _display_value(displayed_value, formula_cell.number_format)
-                normalized = _decimal_value(displayed_value)
+                normalized = _decimal_value(displayed_value, formula_cell.number_format)
                 formula_text = (
                     str(formula_cell.value)
                     if isinstance(formula_cell.value, str)
@@ -138,9 +138,9 @@ def extract_boq_rows(
                     formula_text=formula_text,
                 ))
 
-            quantity = _decimal_value(quantity_value)
-            rate = _decimal_value(rate_value)
-            amount = _decimal_value(amount_value)
+            quantity = _decimal_value(quantity_value, quantity_cell.number_format)
+            rate = _decimal_value(rate_value, rate_cell.number_format)
+            amount = _decimal_value(amount_value, amount_cell.number_format)
             rounding_places = _number_format_places(amount_cell.number_format)
             issues = []
             if quantity is None:
@@ -222,11 +222,17 @@ def _value_at(row: tuple[Any, ...], column: int | None) -> Any:
     return row[column]
 
 
-def _decimal_value(value: Any) -> Decimal | None:
+def _decimal_value(value: Any, number_format: str | None = None) -> Decimal | None:
     if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
         return None
     try:
-        return Decimal(str(value))
+        numeric = Decimal(format(value, ".15g")) if isinstance(value, float) else Decimal(str(value))
+        places = _number_format_places(number_format) if number_format else None
+        if places is not None:
+            numeric = numeric.quantize(
+                Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP
+            )
+        return numeric
     except InvalidOperation:
         return None
 
