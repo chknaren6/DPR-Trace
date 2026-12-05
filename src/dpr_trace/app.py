@@ -501,6 +501,19 @@ def _render_run(
         f"severity policy {run['severity_policy_version']} · "
         f"{len(package['source_files'])} source files · Machine-generated for officer review"
     )
+    profile = run.get("profile") or {}
+    if profile:
+        st.caption(
+            "Pipeline profile: "
+            f"{profile.get('source_pages', '?')} source pages · "
+            f"{profile.get('tables_extracted', '?')} tables · "
+            f"{profile.get('rows_extracted', '?')} rows extracted in "
+            f"{profile.get('extraction_seconds', '?')}s · "
+            f"matching {profile.get('matching_seconds', '?')}s · "
+            f"coverage+counts {profile.get('coverage_seconds', '?')}s · "
+            f"BOQ {profile.get('boq_seconds', '?')}s · "
+            f"total {profile.get('total_seconds', '?')}s"
+        )
     review_message = st.session_state.get("review_message")
     if review_message:
         st.success(review_message)

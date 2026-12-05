@@ -1,6 +1,6 @@
 """Typed records shared by extraction, checking, review and export layers."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
@@ -73,6 +73,7 @@ class CheckRun:
     project_reference: str | None
     source_file_ids: tuple[str, ...]
     severity_policy_version: str = "severity-policy-v1.0"
+    profile: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

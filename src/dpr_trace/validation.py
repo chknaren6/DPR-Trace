@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from hashlib import sha256
 from uuid import uuid4
@@ -133,6 +133,9 @@ def run_configured_validation(
         str(rule_config.get("severity_policy_version", SEVERITY_POLICY_VERSION)),
     )
 
+    import time as _time
+    _t_start = _time.monotonic()
+
     extracted: dict[str, TableExtraction] = {}
     for table_spec in scope_manifest.get("tables", []):
         source = source_by_role[table_spec["role"]]
@@ -153,6 +156,8 @@ def run_configured_validation(
         source = source_by_role[table.role]
         content = source_content_by_id[source.source_file_id]
         citation_issues.update(_table_citation_issues(table.rows, source, content))
+
+    _t_extracted = _time.monotonic()
 
     results: list[CheckRunResult] = []
     findings: list[Finding] = []
@@ -315,6 +320,8 @@ def run_configured_validation(
                         match_basis={**pair.basis, "match_status": pair.status.value},
                     ))
 
+    _t_compared = _time.monotonic()
+
     coverage_scope = scope_manifest.get("coverage_check") or {}
     if coverage_scope and coverage_rule_config is not None:
         configured_tables = coverage_scope.get("tables", "all")
@@ -339,6 +346,8 @@ def run_configured_validation(
         evidence_by_id.update({item.evidence_id: item for item in count_outcome.evidence})
         results.extend(count_outcome.results)
         findings.extend(count_outcome.findings)
+
+    _t_coverage = _time.monotonic()
 
     if boq_source is not None and boq_rule_config is not None and boq_scope is not None:
         boq_extraction = extract_boq_rows(
@@ -402,6 +411,21 @@ def run_configured_validation(
     coverage = {outcome.value: 0 for outcome in CheckOutcome}
     for result in results:
         coverage[result.outcome.value] += 1
+    _t_done = _time.monotonic()
+    run = replace(
+        run,
+        profile={
+            "extraction_seconds": round(_t_extracted - _t_start, 3),
+            "matching_seconds": round(_t_compared - _t_extracted, 3),
+            "coverage_seconds": round(_t_coverage - _t_compared, 3),
+            "boq_seconds": round(_t_done - _t_coverage, 3),
+            "total_seconds": round(_t_done - _t_start, 3),
+            "tables_extracted": len(extracted),
+            "rows_extracted": sum(len(table.rows) for table in extracted.values()),
+            "results_count": len(results),
+            "source_pages": sum(source.page_count for source in source_files),
+        },
+    )
     return ValidationBundle(
         run=run,
         source_files=tuple(source_files),

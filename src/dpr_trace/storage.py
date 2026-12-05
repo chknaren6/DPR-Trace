@@ -151,6 +151,7 @@ def initialize_database(path: str | Path) -> None:
                 "severity_policy_version",
                 "TEXT NOT NULL DEFAULT 'severity-policy-prototype-v1.0'",
             )
+            _ensure_column(connection, "check_run", "profile_json", "TEXT")
             _ensure_column(connection, "review_event", "supersedes_event_id", "TEXT")
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_evidence_source_page ON evidence(source_file_id, page)"
@@ -294,8 +295,8 @@ def save_validation_bundle(path: str | Path, bundle: Any) -> None:
         connection.execute(
             """INSERT INTO check_run
                (run_id, timestamp, app_version, rule_pack_version,
-                severity_policy_version, project_reference)
-               VALUES (?, ?, ?, ?, ?, ?)""",
+                severity_policy_version, project_reference, profile_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (
                 run.run_id,
                 run.timestamp,
@@ -303,6 +304,7 @@ def save_validation_bundle(path: str | Path, bundle: Any) -> None:
                 run.rule_pack_version,
                 run.severity_policy_version,
                 run.project_reference,
+                json.dumps(getattr(run, "profile", {}) or {}),
             ),
         )
         for source in bundle.source_files:
@@ -544,6 +546,7 @@ def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
         if run_row is None:
             raise ValueError(f"Run not found: {run_id}")
         run = dict(run_row)
+        run["profile"] = json.loads(run.pop("profile_json") or "{}")
         source_rows = connection.execute(
             """SELECT sf.* FROM source_file sf
                JOIN check_run_source crs ON crs.source_file_id = sf.source_file_id
