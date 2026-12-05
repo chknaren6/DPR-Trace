@@ -3,6 +3,8 @@
 import json
 from dataclasses import asdict, is_dataclass
 from enum import Enum
+from html import escape
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -47,3 +49,198 @@ def write_json_package(package: dict[str, Any], destination: str | Path) -> None
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(package, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def render_review_pdf(package: dict[str, Any]) -> bytes:
+    """Render a portable human-readable report without embedding DPR page images."""
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_LEFT
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import (
+        KeepTogether,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
+
+    buffer = BytesIO()
+    page_size = landscape(A4)
+    document = SimpleDocTemplate(
+        buffer,
+        pagesize=page_size,
+        leftMargin=14 * mm,
+        rightMargin=14 * mm,
+        topMargin=15 * mm,
+        bottomMargin=17 * mm,
+        title="DPR Trace Portable Review Package",
+        author="DPR Trace Prototype",
+    )
+    base_styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "DPRTraceTitle", parent=base_styles["Title"], fontName="Helvetica-Bold",
+        fontSize=20, leading=24, alignment=TA_LEFT, textColor=colors.HexColor("#123047"),
+    )
+    section_style = ParagraphStyle(
+        "DPRTraceSection", parent=base_styles["Heading2"], fontSize=12,
+        leading=15, textColor=colors.HexColor("#123047"), spaceBefore=10, spaceAfter=5,
+    )
+    small_style = ParagraphStyle(
+        "DPRTraceSmall", parent=base_styles["BodyText"], fontSize=8,
+        leading=10, wordWrap="CJK",
+    )
+    body_style = ParagraphStyle(
+        "DPRTraceBody", parent=base_styles["BodyText"], fontSize=9, leading=12,
+    )
+
+    def para(value: Any, style=body_style) -> Paragraph:
+        safe = str(value).replace("→", "->").replace("—", "-").replace("–", "-")
+        safe = safe.encode("cp1252", errors="replace").decode("cp1252")
+        return Paragraph(escape(safe).replace("\n", "<br/>"), style)
+
+    story = [
+        Paragraph("DPR Trace — Portable Review Package", title_style),
+        para("Machine-generated validation record. Officer review is required."),
+        Spacer(1, 5),
+    ]
+    run = package.get("run", {})
+    run_data = [
+        [para("Run ID"), para(run.get("run_id", ""))],
+        [para("Timestamp"), para(run.get("timestamp", ""))],
+        [para("Rule pack"), para(run.get("rule_pack_version", ""))],
+        [para("Project reference"), para(package.get("project_reference") or "Not supplied")],
+    ]
+    story.append(Table(run_data, colWidths=[35 * mm, 230 * mm], style=TableStyle([
+        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#EDF2F5")),
+        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5DC")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ])))
+
+    sources = package.get("source_files", [])
+    if sources:
+        story.append(Paragraph("Source files", section_style))
+        source_rows = [[para("File", small_style), para("Pages", small_style), para("SHA-256", small_style)]]
+        source_rows.extend([
+            [para(item.get("file_name", ""), small_style),
+             para(item.get("page_count", ""), small_style),
+             para(item.get("file_hash", ""), small_style)]
+            for item in sources
+        ])
+        story.append(Table(source_rows, colWidths=[88 * mm, 16 * mm, 160 * mm], repeatRows=1,
+                           style=TableStyle([
+                               ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EDF2F5")),
+                               ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5DC")),
+                               ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                               ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                               ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                               ("TOPPADDING", (0, 0), (-1, -1), 4),
+                               ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                           ])))
+
+    results = package.get("check_results", [])
+    outcome_counts = {name: 0 for name in ("PASS", "FINDING", "NOT_ASSESSED")}
+    for result in results:
+        outcome_counts[result.get("outcome", "NOT_ASSESSED")] = (
+            outcome_counts.get(result.get("outcome", "NOT_ASSESSED"), 0) + 1
+        )
+    story.append(Paragraph("Run coverage", section_style))
+    story.append(para("  |  ".join(f"{key}: {value}" for key, value in outcome_counts.items())))
+
+    evidence_by_id = {
+        item.get("evidence_id"): item for item in package.get("evidence", [])
+    }
+    result_by_id = {item.get("result_id"): item for item in results}
+    story.append(Paragraph("Check results", section_style))
+    result_rows = [[para("Rule", small_style), para("Outcome", small_style), para("Summary", small_style), para("Match", small_style)]]
+    result_rows.extend([
+        [para(f"{item.get('rule_id')} v{item.get('rule_version')}", small_style),
+         para(item.get("outcome", ""), small_style),
+         para(item.get("summary", ""), small_style),
+         para(item.get("match_status") or "—", small_style)]
+        for item in results
+    ])
+    story.append(Table(result_rows, colWidths=[38 * mm, 30 * mm, 165 * mm, 34 * mm], repeatRows=1,
+                       style=TableStyle([
+                           ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EDF2F5")),
+                           ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5DC")),
+                           ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                           ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                           ("TOPPADDING", (0, 0), (-1, -1), 4),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                       ])))
+
+    findings = package.get("findings", [])
+    story.append(Paragraph(f"Findings ({len(findings)})", section_style))
+    if not findings:
+        story.append(para("No findings were generated in this run."))
+    for finding in findings:
+        result = result_by_id.get(finding.get("result_id"), {})
+        heading = Paragraph(
+            f"{escape(str(finding.get('finding_id', '')))} — "
+            f"{escape(str(result.get('rule_id', '')))} — "
+            f"{escape(str(finding.get('review_status', '')))}",
+            base_styles["Heading3"],
+        )
+        details = [
+            para(f"Impact: {finding.get('impact_type')} | Severity: {finding.get('severity')}"),
+            para(f"Check: {result.get('summary', '')}"),
+            para(f"Suggested action: {finding.get('suggested_action', '')}"),
+            para(f"Match basis: {finding.get('match_basis', {})}", small_style),
+        ]
+        linked_evidence = [evidence_by_id.get(item_id, {}) for item_id in result.get("evidence_ids", [])]
+        evidence_rows = [[para("Side", small_style), para("Source location", small_style), para("Extracted → normalized", small_style)]]
+        for side, evidence_item in zip(("A", "B"), linked_evidence):
+            if not evidence_item:
+                continue
+            source = next((
+                item for item in sources
+                if item.get("source_file_id") == evidence_item.get("source_file_id")
+            ), {})
+            location = (
+                f"{source.get('file_name', evidence_item.get('source_file_id'))}, "
+                f"PDF p.{evidence_item.get('page')}, {evidence_item.get('locator')}"
+            )
+            value = (
+                f"{evidence_item.get('raw_value')} → "
+                f"{evidence_item.get('normalized_value')} {evidence_item.get('unit') or ''}"
+            )
+            evidence_rows.append([para(side, small_style), para(location, small_style), para(value, small_style)])
+        details.append(Table(evidence_rows, colWidths=[16 * mm, 125 * mm, 120 * mm], repeatRows=1,
+                             style=TableStyle([
+                                 ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EDF2F5")),
+                                 ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5DC")),
+                                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                                 ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                                 ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                                 ("TOPPADDING", (0, 0), (-1, -1), 4),
+                                 ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                             ])))
+        review_events = [
+            event for event in package.get("review_events", [])
+            if event.get("finding_id") == finding.get("finding_id")
+        ]
+        for event in review_events:
+            details.append(para(
+                f"Review event: {event.get('decision')} — {event.get('reason')} "
+                f"({event.get('timestamp')})", small_style
+            ))
+        story.append(KeepTogether([heading, *details, Spacer(1, 4)]))
+
+    def draw_footer(canvas, _document) -> None:
+        canvas.saveState()
+        canvas.setFont("Helvetica", 8)
+        canvas.setFillColor(colors.HexColor("#60717D"))
+        canvas.drawString(14 * mm, 9 * mm, "Machine-generated for officer review; verify cited source evidence.")
+        canvas.drawRightString(page_size[0] - 14 * mm, 9 * mm, f"Page {_document.page}")
+        canvas.restoreState()
+
+    document.build(story, onFirstPage=draw_footer, onLaterPages=draw_footer)
+    return buffer.getvalue()

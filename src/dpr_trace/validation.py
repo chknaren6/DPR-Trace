@@ -6,10 +6,13 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import uuid4
 
+import fitz
+
 from dpr_trace.adapters.nh753b import (
     StructureRow,
     extract_nh753b_table,
 )
+from dpr_trace.citations import validate_evidence_reference
 from dpr_trace.matching import MatchProfile, find_candidates
 from dpr_trace.models import (
     CheckOutcome,
@@ -21,6 +24,7 @@ from dpr_trace.models import (
     ReviewStatus,
     SourceFile,
 )
+from dpr_trace.provenance import sha256_bytes
 from dpr_trace.rules.chainage import RULE_ID, RULE_VERSION, compare_chainage
 
 
@@ -62,6 +66,16 @@ def run_nh753b_sample_validation(
             schedule_source, schedule_content, "schedule_b", "lvup"
         ),
     }
+    source_and_bytes = {
+        report_source.source_file_id: (report_source, report_content),
+        schedule_source.source_file_id: (schedule_source, schedule_content),
+    }
+    citation_issues = {}
+    for table in extracted.values():
+        if not table.rows:
+            continue
+        source, content = source_and_bytes[table.rows[0].evidence.source_file_id]
+        citation_issues.update(_table_citation_issues(table.rows, source, content))
 
     results: list[CheckRunResult] = []
     findings: list[Finding] = []
@@ -71,6 +85,7 @@ def run_nh753b_sample_validation(
             extracted[("schedule_b", kind)].rows,
             run,
             kind,
+            citation_issues,
         )
         results.extend(group_results)
         findings.extend(group_findings)
@@ -113,6 +128,7 @@ def validate_chainage_tables(
     schedule_rows: tuple[StructureRow, ...],
     run: CheckRun,
     structure_kind: str,
+    citation_issues: dict[str, tuple[str, ...]] | None = None,
 ) -> tuple[tuple[CheckRunResult, ...], tuple[Finding, ...]]:
     """Compare matched rows; LVUP sequence is only a candidate association clue."""
     results: list[CheckRunResult] = []
@@ -138,6 +154,10 @@ def validate_chainage_tables(
             right=schedule_row.evidence,
             match_status=match_status,
             match_basis=basis,
+            citation_issues=(
+                (citation_issues or {}).get(report_row.evidence.evidence_id, ())
+                + (citation_issues or {}).get(schedule_row.evidence.evidence_id, ())
+            ),
         )
         results.append(result)
         if result.outcome == CheckOutcome.FINDING:
@@ -245,7 +265,13 @@ def _unique_attribute_pairs(
         for row in right
     ]
     by_id = {row.record_id: row for row in right}
+    left_signatures = [
+        (row.structure_type, row.span_arrangement) for row in left
+    ]
     for row in left:
+        signature = (row.structure_type, row.span_arrangement)
+        if left_signatures.count(signature) != 1:
+            continue
         decision = find_candidates(
             {
                 "record_id": row.record_id,
@@ -270,3 +296,31 @@ def _unique_attribute_pairs(
         }
         pairings.append((row, partner, decision.status, basis))
     return pairings
+
+
+def _table_citation_issues(
+    rows: tuple[StructureRow, ...], source: SourceFile, content: bytes
+) -> dict[str, tuple[str, ...]]:
+    if source.file_hash != sha256_bytes(content):
+        return {row.evidence.evidence_id: ("SOURCE_VERSION_HASH_MISMATCH",) for row in rows}
+    if f"sf_{source.file_hash}" != source.source_file_id:
+        return {row.evidence.evidence_id: ("SOURCE_FILE_ID_MISMATCH",) for row in rows}
+    issues_by_id = {}
+    with fitz.open(stream=content, filetype="pdf") as document:
+        for row in rows:
+            evidence = row.evidence
+            if not evidence.crop_reference or source.file_hash not in evidence.crop_reference:
+                issues_by_id[evidence.evidence_id] = ("CROP_REFERENCE_HASH_MISMATCH",)
+                continue
+            if not 1 <= evidence.page <= document.page_count:
+                issues_by_id[evidence.evidence_id] = ("PAGE_OUT_OF_RANGE",)
+                continue
+            page = document[evidence.page - 1]
+            issues_by_id[evidence.evidence_id] = validate_evidence_reference(
+                evidence=evidence,
+                source_file=source,
+                page_width=float(page.rect.width),
+                page_height=float(page.rect.height),
+                page_text=page.get_text("text"),
+            )
+    return issues_by_id

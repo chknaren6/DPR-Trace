@@ -81,3 +81,32 @@ def render_page(content: bytes, page_number: int, scale: float = 1.5) -> bytes:
             raise ValueError(f"Page must be between 1 and {document.page_count}")
         pixmap = document[page_number - 1].get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
         return pixmap.tobytes("png")
+
+
+def render_evidence_crop(
+    content: bytes,
+    evidence: Evidence,
+    padding: float = 8.0,
+    scale: float = 2.0,
+) -> bytes:
+    """Render the cited row crop and outline its recorded evidence bounding box."""
+    if evidence.bbox is None:
+        raise ValueError("Evidence has no page bounding box")
+    with fitz.open(stream=content, filetype="pdf") as document:
+        if not 1 <= evidence.page <= document.page_count:
+            raise ValueError(f"Evidence page {evidence.page} is outside this PDF")
+        page = document[evidence.page - 1]
+        evidence_rect = fitz.Rect(evidence.bbox)
+        crop_rect = fitz.Rect(
+            evidence_rect.x0 - padding,
+            evidence_rect.y0 - padding,
+            evidence_rect.x1 + padding,
+            evidence_rect.y1 + padding,
+        ) & page.rect
+        page.draw_rect(evidence_rect, color=(0.82, 0.16, 0.13), width=1.2, overlay=True)
+        pixmap = page.get_pixmap(
+            matrix=fitz.Matrix(scale, scale),
+            clip=crop_rect,
+            alpha=False,
+        )
+        return pixmap.tobytes("png")

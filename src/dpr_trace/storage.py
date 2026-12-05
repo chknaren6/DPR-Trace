@@ -333,6 +333,7 @@ def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
             result["evidence_ids"] = [row["evidence_id"] for row in linked]
             evidence_ids.update(result["evidence_ids"])
             results.append(result)
+        result_by_id = {result["result_id"]: result for result in results}
 
         finding_rows = connection.execute(
             """SELECT f.* FROM finding f JOIN check_run_result r ON r.result_id = f.result_id
@@ -344,6 +345,12 @@ def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
         for finding_row in finding_rows:
             finding = dict(finding_row)
             finding["match_basis"] = json.loads(finding.pop("match_basis_json"))
+            result = result_by_id[finding["result_id"]]
+            finding["run_id"] = run_id
+            finding["rule_id"] = result["rule_id"]
+            finding["rule_version"] = result["rule_version"]
+            finding["evidence_ids"] = list(result["evidence_ids"])
+            finding["comparison_or_calculation"] = result["details"]
             findings.append(finding)
             finding_ids.append(finding["finding_id"])
 
