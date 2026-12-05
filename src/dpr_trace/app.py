@@ -33,6 +33,9 @@ SOURCE_MANIFEST_PATH = Path("data/manifest.json")
 SCOPE_MANIFEST_PATH = Path("config/scope_manifest.yaml")
 RULE_PACK_PATH = Path("config/rules/r-ch-01.yaml")
 BOQ_RULE_PACK_PATH = Path("config/rules/r-boq-01.yaml")
+SPAN_RULE_PACK_PATH = Path("config/rules/r-st-01.yaml")
+COVERAGE_RULE_PACK_PATH = Path("config/rules/r-cov-01.yaml")
+PRESENCE_RULE_PACK_PATH = Path("config/rules/r-pr-01.yaml")
 
 
 def main() -> None:
@@ -50,6 +53,18 @@ def main() -> None:
         if scope_manifest.get("boq_check"):
             boq_rule_config = load_boq_rule(BOQ_RULE_PACK_PATH)
             validate_boq_rule(boq_rule_config, scope_manifest)
+        span_rule_config = None
+        if any(item.get("span_check") for item in scope_manifest.get("comparisons", [])):
+            span_rule_config = load_boq_rule(SPAN_RULE_PACK_PATH)
+        coverage_rule_config = None
+        if scope_manifest.get("coverage_check"):
+            coverage_rule_config = load_boq_rule(COVERAGE_RULE_PACK_PATH)
+        presence_rule_config = None
+        if any(
+            item.get("check_type") == "presence"
+            for item in scope_manifest.get("comparisons", [])
+        ):
+            presence_rule_config = load_boq_rule(PRESENCE_RULE_PACK_PATH)
     except Exception as exc:
         st.error(f"Validation configuration could not be loaded: {exc}")
         return
@@ -313,6 +328,9 @@ def main() -> None:
                 project_reference=project_reference.strip() or None,
                 boq_input=boq_input,
                 boq_rule_config=boq_rule_config,
+                span_rule_config=span_rule_config,
+                coverage_rule_config=coverage_rule_config,
+                presence_rule_config=presence_rule_config,
             )
             save_validation_bundle(DATABASE_PATH, bundle)
             st.session_state["active_run_id"] = bundle.run.run_id

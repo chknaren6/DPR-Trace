@@ -1,0 +1,11 @@
+rule_id: R-ST-01
+version: 1.0.0
+severity_policy_version: severity-policy-prototype-v2.0
+tested_field: span_arrangement
+identity_fields:
+  - structure_type
+  - chainage_m
+unique_attribute_match: CONFIRMED_MATCH
+ambiguous_attribute_match: CANDIDATE_MATCH
+sequence_pairing: none
+required_evidence_per_side: 1

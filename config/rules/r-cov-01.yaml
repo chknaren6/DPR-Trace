@@ -1,0 +1,5 @@
+rule_id: R-COV-01
+version: 1.0.0
+severity_policy_version: severity-policy-prototype-v2.0
+duplicate_severity: Major
+ordering_severity: Advisory

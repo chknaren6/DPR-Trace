@@ -1,6 +1,6 @@
 rule_id: R-CH-01
 version: 1.0.0
-severity_policy_version: severity-policy-prototype-v1.0
+severity_policy_version: severity-policy-prototype-v2.0
 tested_field: chainage
 identity_fields:
   - structure_type

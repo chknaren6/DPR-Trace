@@ -1,6 +1,6 @@
 rule_id: R-BOQ-01
 version: 1.0.0
-severity_policy_version: severity-policy-prototype-v1.0
+severity_policy_version: severity-policy-prototype-v2.0
 sheet_name: Abs-MCW(RE)
 header_scan_rows: 20
 headers:

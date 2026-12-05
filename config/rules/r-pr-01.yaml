@@ -1,0 +1,19 @@
+rule_id: R-PR-01
+version: 1.0.0
+severity_policy_version: severity-policy-prototype-v2.0
+tested_field: record_presence
+identity_fields:
+  - structure_type
+  - chainage_m
+supporting_fields: []
+unique_attribute_match: CONFIRMED_MATCH
+ambiguous_attribute_match: CANDIDATE_MATCH
+sequence_pairing: none
+required_evidence_per_side: 1
+note: >-
+  Presence-parity check for location-defined records (junctions, FOBs,
+  underpass locations) where the chainage is the record identifier rather
+  than an independently testable attribute. A PASS states 'recorded in both
+  documents at the same chainage'; it does not claim an independently
+  verified chainage value. Rows present in only one source are reported as
+  UNMATCHED findings under the completeness policy.

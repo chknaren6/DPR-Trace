@@ -115,10 +115,34 @@ def validate_configuration(
                 raise ConfigurationError(
                     f"Comparison {comparison.get('group_id')!r} references unknown {key}"
                 )
-        if comparison.get("rule_id") != rule_pack.get("rule_id"):
+        check_type = comparison.get("check_type")
+        if check_type is not None and check_type != "presence":
+            raise ConfigurationError(
+                f"Comparison {comparison.get('group_id')!r} check_type must be 'presence' when set"
+            )
+        if check_type == "presence":
+            if not comparison.get("rule_id"):
+                raise ConfigurationError(
+                    f"Comparison {comparison.get('group_id')!r} needs a rule_id for its rule pack"
+                )
+        elif comparison.get("rule_id") != rule_pack.get("rule_id"):
             raise ConfigurationError(
                 f"Comparison {comparison.get('group_id')!r} does not reference the loaded rule"
             )
+        if comparison.get("span_check") is not None and not isinstance(comparison["span_check"], bool):
+            raise ConfigurationError(
+                f"Comparison {comparison.get('group_id')!r} span_check must be true or false"
+            )
+
+    coverage_scope = scope_manifest.get("coverage_check")
+    if coverage_scope is not None:
+        configured = coverage_scope.get("tables", "all")
+        if configured != "all":
+            unknown = [tid for tid in configured if tid not in table_ids]
+            if unknown:
+                raise ConfigurationError(
+                    f"Coverage check references unknown tables: {unknown}"
+                )
     if rule_pack.get("tested_field") in rule_pack.get("identity_fields", []):
         raise ConfigurationError("The tested field cannot be used as an identity field")
     if not rule_pack.get("rule_id") or not rule_pack.get("version"):

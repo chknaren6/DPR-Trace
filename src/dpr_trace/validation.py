@@ -21,14 +21,24 @@ from dpr_trace.models import (
     CheckRunResult,
     Evidence,
     Finding,
+    MatchStatus,
     ReviewStatus,
     SourceFile,
 )
 from dpr_trace.provenance import sha256_bytes
-from dpr_trace.rules.severity_policy import SEVERITY_POLICY_VERSION, chainage_conflict_severity
+from dpr_trace.matching import pair_rows
+from dpr_trace.rules.coverage import assess_table_coverage
+from dpr_trace.rules.structure import compare_span
+from dpr_trace.rules.severity_policy import (
+    SEVERITY_POLICY_VERSION,
+    boq_arithmetic_severity,
+    chainage_conflict_severity,
+    span_conflict_severity,
+    unmatched_structure_severity,
+)
 
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
 
 
 @dataclass(frozen=True)
@@ -49,6 +59,9 @@ def run_configured_validation(
     project_reference: str | None = None,
     boq_input: tuple[SourceFile, bytes] | None = None,
     boq_rule_config: dict[str, Any] | None = None,
+    span_rule_config: dict[str, Any] | None = None,
+    coverage_rule_config: dict[str, Any] | None = None,
+    presence_rule_config: dict[str, Any] | None = None,
 ) -> ValidationBundle:
     """Run the configured comparisons after source role/hash/page verification."""
     sources_by_id = {
@@ -161,33 +174,60 @@ def run_configured_validation(
                 details={"scope_issues": issues},
             ))
             continue
-        if not left_table.rows or not right_table.rows:
-            results.append(_not_assessed_result(
-                run=run,
-                rule_config=rule_config,
-                reason="SOURCE_TABLE_EMPTY",
-                summary="One or both configured tables yielded no chainage rows.",
-                evidence_ids=tuple(
-                    row.evidence.evidence_id
-                    for row in left_table.rows + right_table.rows
-                ),
-                details={
-                    "left_row_count": len(left_table.rows),
-                    "right_row_count": len(right_table.rows),
-                },
-            ))
-            continue
+        presence_mode = comparison.get("check_type") == "presence"
+        if presence_mode:
+            if presence_rule_config is None or comparison.get("rule_id") != str(
+                presence_rule_config.get("rule_id")
+            ):
+                results.append(_not_assessed_result(
+                    run=run,
+                    rule_config=rule_config,
+                    reason="PRESENCE_RULE_PACK_NOT_LOADED",
+                    summary="Presence-parity rule pack is not loaded for this comparison.",
+                    evidence_ids=(),
+                    details={"comparison": comparison.get("group_id")},
+                ))
+                continue
+            active_rule = presence_rule_config
+        else:
+            active_rule = rule_config
 
-        pairing = pair_rows(left_table.rows, right_table.rows, rule_config)
+        if not left_table.rows or not right_table.rows:
+            if not (presence_mode and (left_table.rows or right_table.rows)):
+                results.append(_not_assessed_result(
+                    run=run,
+                    rule_config=active_rule,
+                    reason="SOURCE_TABLE_EMPTY",
+                    summary="One or both configured tables yielded no chainage rows.",
+                    evidence_ids=tuple(
+                        row.evidence.evidence_id
+                        for row in left_table.rows + right_table.rows
+                    ),
+                    details={
+                        "left_row_count": len(left_table.rows),
+                        "right_row_count": len(right_table.rows),
+                    },
+                ))
+                continue
+
+        pairing = pair_rows(left_table.rows, right_table.rows, active_rule)
         for pair in pairing.pairs:
-            result = _compare_pair(
-                run=run,
-                pair=pair,
-                rule_config=rule_config,
-                citation_issues=citation_issues,
-            )
+            if presence_mode:
+                result = _presence_result(
+                    run=run,
+                    pair=pair,
+                    rule_config=active_rule,
+                    citation_issues=citation_issues,
+                )
+            else:
+                result = _compare_pair(
+                    run=run,
+                    pair=pair,
+                    rule_config=active_rule,
+                    citation_issues=citation_issues,
+                )
             results.append(result)
-            if result.outcome == CheckOutcome.FINDING:
+            if result.outcome == CheckOutcome.FINDING and not presence_mode:
                 findings.append(Finding(
                     finding_id=f"finding_{uuid4().hex}",
                     result_id=result.result_id,
@@ -201,25 +241,87 @@ def run_configured_validation(
                     match_basis={**pair.basis, "match_status": pair.status.value},
                 ))
 
-        if pairing.unmatched_left or pairing.unmatched_right:
-            unmatched_evidence = tuple(
-                row.evidence.evidence_id
-                for row in pairing.unmatched_left + pairing.unmatched_right
-            )
-            results.append(_not_assessed_result(
-                run=run,
-                rule_config=rule_config,
-                reason="UNMATCHED_OR_AMBIGUOUS_STRUCTURE_IDENTITY",
-                summary="Some table rows could not be paired without guessing identity.",
-                evidence_ids=unmatched_evidence,
+        for row, side, counterpart in (
+            [(row, left_table, right_table) for row in pairing.unmatched_left]
+            + [(row, right_table, left_table) for row in pairing.unmatched_right]
+        ):
+            result = CheckRunResult(
+                result_id=f"cr_{uuid4().hex}",
+                run_id=run.run_id,
+                check_id=str(active_rule["rule_id"]),
+                rule_id=str(active_rule["rule_id"]),
+                rule_version=str(active_rule["version"]),
+                outcome=CheckOutcome.FINDING,
+                evidence_ids=(row.evidence.evidence_id,),
+                summary=(
+                    f"{side.display_name} row {row.evidence.row_id} "
+                    f"({row.evidence.raw_value}) has no counterpart in "
+                    f"{counterpart.display_name}."
+                ),
                 details={
-                    "unmatched_left_count": len(pairing.unmatched_left),
-                    "unmatched_right_count": len(pairing.unmatched_right),
+                    "unmatched_row": {
+                        "table_id": row.table_id,
+                        "row_id": row.evidence.row_id,
+                        "raw_value": row.evidence.raw_value,
+                        "page": row.evidence.page,
+                    },
+                    "counterpart_table_id": counterpart.table_id,
                     "identity_fields_used": list(pairing.identity_fields_used),
                     "identity_fields_dropped": pairing.identity_fields_dropped,
-                    "candidate_policy": rule_config.get("sequence_pairing"),
+                    "candidate_policy": active_rule.get("sequence_pairing"),
+                },
+                match_status=MatchStatus.UNMATCHED,
+            )
+            results.append(result)
+            findings.append(Finding(
+                finding_id=f"finding_{uuid4().hex}",
+                result_id=result.result_id,
+                impact_type="Record-Completeness",
+                severity=unmatched_structure_severity(),
+                suggested_action=(
+                    "Confirm whether the structure is genuinely absent from "
+                    f"{counterpart.display_name} or recorded under a different "
+                    "designation or section; reconcile the two documents."
+                ),
+                review_status=ReviewStatus.NEEDS_OFFICER_RESOLUTION,
+                match_basis={
+                    "match_status": "UNMATCHED",
+                    "basis": "Row present in one configured source with no pairable counterpart.",
+                    "identity_fields_used": list(pairing.identity_fields_used),
+                    "officer_confirmation_required": True,
                 },
             ))
+
+        if comparison.get("span_check") and span_rule_config is not None:
+            span_pairing = pair_rows(left_table.rows, right_table.rows, span_rule_config)
+            for pair in span_pairing.pairs:
+                span_result = compare_span(run, pair, span_rule_config, citation_issues)
+                results.append(span_result)
+                if span_result.outcome == CheckOutcome.FINDING:
+                    findings.append(Finding(
+                        finding_id=f"finding_{uuid4().hex}",
+                        result_id=span_result.result_id,
+                        impact_type="Record-Consistency",
+                        severity=span_conflict_severity(),
+                        suggested_action=(
+                            "Confirm the governing span arrangement with the design "
+                            "team and reconcile the two documents and the GAD."
+                        ),
+                        review_status=ReviewStatus.NEEDS_OFFICER_RESOLUTION,
+                        match_basis={**pair.basis, "match_status": pair.status.value},
+                    ))
+
+    coverage_scope = scope_manifest.get("coverage_check") or {}
+    if coverage_scope and coverage_rule_config is not None:
+        configured_tables = coverage_scope.get("tables", "all")
+        for table in extracted.values():
+            if configured_tables != "all" and table.table_id not in configured_tables:
+                continue
+            coverage_outcome = assess_table_coverage(
+                run, table, coverage_rule_config, citation_issues
+            )
+            results.extend(coverage_outcome.results)
+            findings.extend(coverage_outcome.findings)
 
     if boq_source is not None and boq_rule_config is not None and boq_scope is not None:
         boq_extraction = extract_boq_rows(
@@ -236,7 +338,7 @@ def run_configured_validation(
                     finding_id=f"finding_{uuid4().hex}",
                     result_id=result.result_id,
                     impact_type="Quantity-Cost",
-                    severity="PENDING_OFFICER_ASSESSMENT",
+                    severity=boq_arithmetic_severity(),
                     suggested_action=(
                         "Review the cited quantity, rate and amount cells and confirm the "
                         "source calculation and displayed precision."
@@ -445,6 +547,48 @@ def _compare_pair(
         outcome=outcome,
         evidence_ids=evidence_ids,
         summary=f"Chainage delta: {delta} m.",
+        details=details,
+        match_status=pair.status,
+    )
+
+
+def _presence_result(
+    run: CheckRun,
+    pair: Any,
+    rule_config: dict[str, Any],
+    citation_issues: dict[str, tuple[str, ...]],
+) -> CheckRunResult:
+    left, right = pair.left.evidence, pair.right.evidence
+    evidence_ids = (left.evidence_id, right.evidence_id)
+    details: dict[str, Any] = {
+        "presence_check": True,
+        "match_basis": pair.basis,
+        "left_table_id": pair.left.table_id,
+        "right_table_id": pair.right.table_id,
+        "identity_chainage_m": pair.left.attributes.get("chainage_m"),
+        "note": (
+            "Chainage is the record identifier for this comparison; a PASS "
+            "states the location is recorded in both documents, not an "
+            "independently verified chainage."
+        ),
+    }
+    issues = citation_issues.get(left.evidence_id, ()) + citation_issues.get(right.evidence_id, ())
+    if issues:
+        details["citation_issues"] = list(issues)
+        return _not_assessed_result(
+            run, rule_config, "CITATION_INVALID",
+            "Citation validation failed; the presence comparison is not assessed.",
+            evidence_ids, details,
+        )
+    return CheckRunResult(
+        result_id=f"cr_{uuid4().hex}",
+        run_id=run.run_id,
+        check_id=str(rule_config["rule_id"]),
+        rule_id=str(rule_config["rule_id"]),
+        rule_version=str(rule_config["version"]),
+        outcome=CheckOutcome.PASS,
+        evidence_ids=evidence_ids,
+        summary=f"Recorded in both documents at {left.raw_value}.",
         details=details,
         match_status=pair.status,
     )

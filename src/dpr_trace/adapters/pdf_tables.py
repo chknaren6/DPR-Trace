@@ -18,7 +18,7 @@ _ROW_START = re.compile(
     r"(?P<chainage>\d{1,3}\s*\+\s*\d{1,3})(?=\s|$)"
 )
 _SPAN_ARRANGEMENT = re.compile(
-    r"\d{1,3}\s*x\s*\d{1,3}(?:\s*\+\s*\d{1,3}\s*x\s*\d{1,3})*\s*\+?",
+    r"\d{1,3}\s*x\s*\d{1,3}(?:\.\d+)?(?:\s*\+\s*\d{1,3}\s*x\s*\d{1,3}(?:\.\d+)?)*\s*\+?",
     re.IGNORECASE,
 )
 
@@ -68,6 +68,7 @@ class TableExtraction:
     rows: tuple[StructureRow, ...]
     pages_read: tuple[int, ...]
     warnings: tuple[str, ...]
+    expect_declared_nil: bool = False
 
 
 def discover_candidate_pages(content: bytes) -> list[dict[str, Any]]:
@@ -154,6 +155,7 @@ def extract_configured_table(
         rows=ordered,
         pages_read=pages,
         warnings=tuple(warnings),
+        expect_declared_nil=bool(table_spec.get("expect_declared_nil", False)),
     )
 
 
@@ -226,6 +228,7 @@ def _parse_table_row(
     attributes: dict[str, Any] = {
         "structure_type": table_spec.get("structure_type"),
         "sequence_number": sequence_number,
+        "chainage_m": normalized.metres,
     }
     span_parts = []
     for context_line in (row_context_lines or (line,)):

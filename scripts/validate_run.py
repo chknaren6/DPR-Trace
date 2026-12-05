@@ -13,6 +13,7 @@ sys.path.insert(0, str(REPOSITORY_ROOT / "src"))
 from dpr_trace.configuration import (  # noqa: E402
     load_boq_rule,
     load_validation_configuration,
+    load_yaml,
     validate_boq_rule,
 )
 from dpr_trace.export import render_review_pdf, write_json_package  # noqa: E402
@@ -48,6 +49,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--boq-rule", type=Path, default=REPOSITORY_ROOT / "config/rules/r-boq-01.yaml",
+    )
+    parser.add_argument(
+        "--span-rule", type=Path, default=REPOSITORY_ROOT / "config/rules/r-st-01.yaml",
+    )
+    parser.add_argument(
+        "--coverage-rule", type=Path, default=REPOSITORY_ROOT / "config/rules/r-cov-01.yaml",
+    )
+    parser.add_argument(
+        "--presence-rule", type=Path, default=REPOSITORY_ROOT / "config/rules/r-pr-01.yaml",
     )
     parser.add_argument(
         "--database", type=Path, default=REPOSITORY_ROOT / ".dpr_trace/dpr_trace.sqlite",
@@ -94,6 +104,16 @@ def run_from_args(args: argparse.Namespace) -> tuple[str, Path, Path, dict[str, 
         validate_boq_rule(boq_rule, scope_manifest)
         boq_input = (boq_source, content)
 
+    span_rule = load_yaml(args.span_rule) if any(
+        item.get("span_check") for item in scope_manifest.get("comparisons", [])
+    ) else None
+    coverage_rule = (
+        load_yaml(args.coverage_rule) if scope_manifest.get("coverage_check") else None
+    )
+    presence_rule = load_yaml(args.presence_rule) if any(
+        item.get("check_type") == "presence"
+        for item in scope_manifest.get("comparisons", [])
+    ) else None
     bundle = run_configured_validation(
         source_inputs=source_inputs,
         source_manifest=source_manifest,
@@ -102,6 +122,9 @@ def run_from_args(args: argparse.Namespace) -> tuple[str, Path, Path, dict[str, 
         project_reference=args.project_reference,
         boq_input=boq_input,
         boq_rule_config=boq_rule,
+        span_rule_config=span_rule,
+        coverage_rule_config=coverage_rule,
+        presence_rule_config=presence_rule,
     )
     save_validation_bundle(args.database, bundle)
     package = load_review_package(args.database, bundle.run.run_id)

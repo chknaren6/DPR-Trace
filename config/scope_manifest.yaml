@@ -1,6 +1,6 @@
 schema_version: dpr-trace-scope-v1.0
 project_reference: NH-753B
-rule_pack_version: prototype-pack-v1.0
+rule_pack_version: prototype-pack-v2.0
 
 boq_check:
   source_inventory_id: nh753b_cost_estimate_roadworks_r4
@@ -24,6 +24,18 @@ tables:
         require_start: true
         require_stop: true
 
+  - table_id: main_report_vups
+    role: main_report
+    locator_label: Table 6-10
+    display_name: Main Report Table 6-10 Proposed VUP Locations
+    structure_type: Vehicle Underpass
+    pages:
+      - page: 33
+        start_after: Table 6-10 Proposed VUP Locations
+        stop_before: Table 6-11 Proposed LVUP Locations
+        require_start: true
+        require_stop: true
+
   - table_id: main_report_lvups
     role: main_report
     locator_label: Table 6-11
@@ -37,6 +49,77 @@ tables:
         stop_before: Table 6-12 Proposed PUP Locations
         require_stop: true
 
+  - table_id: main_report_pups
+    role: main_report
+    locator_label: Table 6-12
+    display_name: Main Report Table 6-12 Proposed PUP Locations
+    structure_type: Pedestrian Underpass
+    pages:
+      - page: 34
+        start_after: Table 6-12 Proposed PUP Locations
+        require_start: true
+      - page: 35
+        stop_before: Table 6-13 Proposed FOB Locations
+        require_stop: true
+
+  - table_id: main_report_fobs
+    role: main_report
+    locator_label: Table 6-13
+    display_name: Main Report Table 6-13 Proposed FOB Locations
+    structure_type: Foot Over Bridge
+    pages:
+      - page: 35
+        start_after: Table 6-13 Proposed FOB Locations
+        stop_before: "6.7"
+        require_start: true
+        require_stop: true
+
+  - table_id: main_report_uturns
+    role: main_report
+    locator_label: Table 6-14
+    display_name: Main Report Table 6-14 Locations of U-Turn Facility
+    structure_type: Major Junction (U-Turn)
+    pages:
+      - page: 35
+        start_after: Table 6-14 Locations of U-Turn Facility
+        stop_before: "6.7.2"
+        require_start: true
+        require_stop: true
+
+  - table_id: main_report_minor_intersections
+    role: main_report
+    locator_label: Table 6-15
+    display_name: Main Report Table 6-15 Locations of Minor Intersections
+    structure_type: Minor Intersection
+    pages:
+      - page: 35
+        start_after: Table 6-15 Locations of Minor Intersections
+        require_start: true
+      - page: 36
+
+  - table_id: schedule_b_vops
+    role: schedule_b
+    locator_label: §2.9.1
+    display_name: Schedule B §2.9.1 Vehicle Overpass (VOP)
+    structure_type: Vehicle Overpass
+    expect_declared_nil: true
+    pages:
+      - page: 11
+        start_after: 2.9.1 Vehicle Overpass
+        stop_before: 2.9.2 Vehicle Underpasses
+        require_start: true
+        require_stop: true
+
+  - table_id: schedule_b_vups
+    role: schedule_b
+    locator_label: §2.9.2
+    display_name: Schedule B §2.9.2 Vehicle Underpasses (VUP)
+    structure_type: Vehicle Underpass
+    pages:
+      - page: 11
+        start_after: 2.9.2 Vehicle Underpasses
+        require_start: true
+
   - table_id: schedule_b_lvups
     role: schedule_b
     locator_label: §2.9.3
@@ -49,6 +132,29 @@ tables:
         require_start: true
         require_stop: true
 
+  - table_id: schedule_b_svups
+    role: schedule_b
+    locator_label: §2.9.4
+    display_name: Schedule B §2.9.4 Small Vehicle Underpasses (SVUP)
+    structure_type: Small Vehicle Underpass
+    expect_declared_nil: true
+    pages:
+      - page: 12
+        start_after: 2.9.4 Small Vehicle Underpasses
+        require_start: true
+
+  - table_id: schedule_b_pups
+    role: schedule_b
+    locator_label: §2.9.5
+    display_name: Schedule B §2.9.5 Cattle/Pedestrian Underpasses (PUP)
+    structure_type: Pedestrian Underpass
+    pages:
+      - page: 13
+        start_after: 2.9.5 Cattle
+        stop_before: 2.9.6 Interchanges
+        require_start: true
+        require_stop: true
+
   - table_id: schedule_b_flyovers
     role: schedule_b
     locator_label: §2.9.8
@@ -57,7 +163,116 @@ tables:
     pages:
       - page: 14
         start_after: Span Arrangement
-        stop_before: 2.10 Typical Cross Section
+        stop_before: "2.10 Typical Cross Section"
+        require_start: true
+        require_stop: true
+
+  - table_id: schedule_b_uturns
+    role: schedule_b
+    locator_label: §3.1.1
+    display_name: Schedule B §3.1.1 Major Junctions (U-Turn Facility)
+    structure_type: Major Junction (U-Turn)
+    pages:
+      - page: 21
+        start_after: 3.1.1 Major Junctions
+        stop_before: "3.1.2 Minor"
+        require_start: true
+        require_stop: true
+
+  - table_id: schedule_b_minor_intersections
+    role: schedule_b
+    locator_label: §3.1.2
+    display_name: Schedule B §3.1.2 Minor Intersections
+    structure_type: Minor Intersection
+    pages:
+      - page: 21
+        start_after: "3.1.2 Minor"
+        require_start: true
+      - page: 22
+
+  - table_id: schedule_b_fobs
+    role: schedule_b
+    locator_label: §7.6
+    display_name: Schedule B §7.6 FOB/Skywalks
+    structure_type: Foot Over Bridge
+    pages:
+      - page: 44
+        start_after: "7.6"
+        stop_before: "7.7"
+        require_start: true
+        require_stop: true
+
+  - table_id: schedule_b_pipe_culverts
+    role: schedule_b
+    locator_label: §7.2.2
+    display_name: Schedule B §7.2.2 New Pipe Culverts
+    structure_type: Pipe Culvert
+    pages:
+      - page: 34
+        start_after: "7.2.2"
+        require_start: true
+      - page: 35
+        stop_before: "7.2.3"
+        require_stop: true
+
+  - table_id: schedule_b_box_culverts_new
+    role: schedule_b
+    locator_label: §7.2.4
+    display_name: Schedule B §7.2.4 New Box Culverts
+    structure_type: Box Culvert (New)
+    pages:
+      - page: 36
+        start_after: "7.2.4"
+        require_start: true
+      - page: 37
+        stop_before: "7.2.6"
+        require_stop: true
+
+  - table_id: schedule_b_box_culverts_widen
+    role: schedule_b
+    locator_label: §7.2.6
+    display_name: Schedule B §7.2.6 Widening of Existing Box Culverts
+    structure_type: Box Culvert (Widening)
+    expect_declared_nil: true
+    pages:
+      - page: 37
+        start_after: "7.2.6"
+        stop_before: "7.2.7"
+        require_start: true
+        require_stop: true
+
+  - table_id: schedule_b_culverts_recon
+    role: schedule_b
+    locator_label: §7.2.8
+    display_name: Schedule B §7.2.8 Reconstruction of Existing Culverts
+    structure_type: Culvert (Reconstruction)
+    pages:
+      - page: 38
+        start_after: "7.2.8"
+        require_start: true
+      - page: 39
+        stop_before: "7.2.9"
+        require_stop: true
+
+  - table_id: schedule_b_new_major_bridges
+    role: schedule_b
+    locator_label: §7.3.2.A
+    display_name: Schedule B §7.3.2.A New Major Bridges (Main Carriageway)
+    structure_type: Major Bridge (New)
+    pages:
+      - page: 41
+        start_after: A. Major Bridges
+        require_start: true
+
+  - table_id: schedule_b_new_minor_bridges
+    role: schedule_b
+    locator_label: §7.3.2.B
+    display_name: Schedule B §7.3.2.B New Minor Bridges (Main Carriageway)
+    structure_type: Minor Bridge (New)
+    pages:
+      - page: 42
+        start_after: B. Minor Bridges
+        stop_before: "7.3.3"
         require_start: true
         require_stop: true
 
@@ -67,11 +282,47 @@ comparisons:
     right_table_id: schedule_b_flyovers
     rule_id: R-CH-01
     label: Flyover chainage consistency
+    span_check: true
+  - group_id: vup_chainage
+    left_table_id: main_report_vups
+    right_table_id: schedule_b_vups
+    rule_id: R-CH-01
+    label: VUP chainage consistency
+    span_check: true
   - group_id: lvup_chainage
     left_table_id: main_report_lvups
     right_table_id: schedule_b_lvups
     rule_id: R-CH-01
     label: LVUP chainage consistency
+    span_check: true
+  - group_id: pup_chainage
+    left_table_id: main_report_pups
+    right_table_id: schedule_b_pups
+    rule_id: R-CH-01
+    label: PUP chainage consistency
+    span_check: true
+  - group_id: uturn_presence
+    left_table_id: main_report_uturns
+    right_table_id: schedule_b_uturns
+    rule_id: R-PR-01
+    check_type: presence
+    label: U-turn junction presence parity
+  - group_id: minor_intersection_presence
+    left_table_id: main_report_minor_intersections
+    right_table_id: schedule_b_minor_intersections
+    rule_id: R-PR-01
+    check_type: presence
+    label: Minor intersection presence parity
+  - group_id: fob_presence
+    left_table_id: main_report_fobs
+    right_table_id: schedule_b_fobs
+    rule_id: R-PR-01
+    check_type: presence
+    label: FOB presence parity
+
+coverage_check:
+  rule_pack: config/rules/r-cov-01.yaml
+  tables: all
 
 coverage_only_checks:
   - check_id: R-BOQ-01
