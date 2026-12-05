@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from hashlib import sha256
 from uuid import uuid4
 
 import fitz
@@ -366,6 +367,17 @@ def _table_citation_issues(
     with fitz.open(stream=content, filetype="pdf") as document:
         for row in rows:
             evidence = row.evidence
+            evidence_identity = (
+                f"{source.source_file_id}:{evidence.page}:"
+                f"{evidence.locator}:{evidence.raw_value}"
+            )
+            expected_evidence_hash = sha256(evidence_identity.encode("utf-8")).hexdigest()
+            if (
+                evidence.evidence_hash != expected_evidence_hash
+                or evidence.evidence_id != f"ev_{expected_evidence_hash}"
+            ):
+                issues_by_id[evidence.evidence_id] = ("EVIDENCE_HASH_MISMATCH",)
+                continue
             if not evidence.crop_reference or source.file_hash not in evidence.crop_reference:
                 issues_by_id[evidence.evidence_id] = ("CROP_REFERENCE_HASH_MISMATCH",)
                 continue
