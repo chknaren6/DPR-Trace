@@ -38,3 +38,11 @@ Open `http://127.0.0.1:8501`. The browser port is loopback-only. The SQLite revi
 ## Sample data
 
 The NH-753B sample archive is local hackathon material and is excluded from source control. Do not publish or redistribute it or DPR-derived crops/results outside the official submission rules.
+
+The downloaded outer ZIP contains nested ZIPs. To extract only the two input PDFs used by this adapter (without unpacking the large alignment archive), run:
+
+```bash
+python scripts/prepare_sample.py "/path/to/NH753B Sagbara Netrang.zip"
+```
+
+Then upload `sample_data/private/NH 753B Draft DPR (Main Report)-R1.pdf` and `sample_data/private/Schedule B (NH-753B).pdf` in the app. The output directory is excluded from Git and Docker build context.
