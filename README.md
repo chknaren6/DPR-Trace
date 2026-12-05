@@ -6,7 +6,7 @@ DPR-Trace is a local-first prototype for checking selected technical schedule va
 
 ## Prototype status
 
-The current skeleton supports local PDF inventory, SHA-256 provenance, page text-span inspection, chainage normalization, rule-specific match profiles, SQLite records and portable JSON serialization. The sample-specific table adapters and end-to-end review workflow are the next build stage.
+The current skeleton supports local PDF inventory, SHA-256 provenance, page text-span and table-candidate inspection, chainage normalization, rule-specific match profiles, an R-CH-01 comparison function, a SQLite schema and portable JSON serialization. The sample-specific table adapters and end-to-end review workflow are the next build stage.
 
 ## Run locally
 
