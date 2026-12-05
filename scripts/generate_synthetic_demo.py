@@ -186,6 +186,13 @@ def generate_synthetic_demo(output_dir: Path) -> dict[str, Path]:
     _write_yaml(output_dir / "config" / "scope_manifest.yaml", scope_manifest)
     _write_yaml(rules_dir / "r-ch-01.yaml", chainage_rule)
     _write_yaml(rules_dir / "r-boq-01.yaml", boq_rule)
+    integrity_rule = {
+        "rule_id": "R-BOQ-02",
+        "version": "1.0.0",
+        "severity_policy_version": "severity-policy-prototype-v1.0",
+        "stated_total_labels": ["total rs.", "total", "grand total"],
+    }
+    _write_yaml(rules_dir / "r-boq-02.yaml", integrity_rule)
 
     return {
         "root": output_dir,
@@ -228,7 +235,8 @@ def _write_boq(path: Path) -> None:
     sheet.append(["Item No", "Description", "Quantity", "Unit", "Rate", "Per", "Amount"])
     sheet.append([1, "Synthetic passing item", 2.5, "m", 1000, "INR/m", 2500])
     sheet.append([2, "Synthetic amount mismatch", 4, "m", 1200, "INR/m", 4900])
-    for row_number in (2, 3):
+    sheet.append(["Total Rs.", None, None, None, None, None, 7405])
+    for row_number in (2, 3, 4):
         sheet.cell(row_number, 3).number_format = "0.00"
         sheet.cell(row_number, 5).number_format = "#,##0.00"
         sheet.cell(row_number, 7).number_format = "#,##0.00"

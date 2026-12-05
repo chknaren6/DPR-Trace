@@ -61,12 +61,12 @@ class SyntheticDemoTest(unittest.TestCase):
                 text=True,
                 check=True,
             )
-            self.assertIn("PASS=3 | FINDING=2 | NOT_ASSESSED=2", cli.stdout)
+            self.assertIn("PASS=4 | FINDING=3 | NOT_ASSESSED=2", cli.stdout)
             package_path = next(cli_output.glob("*/review_package.json"))
             package = json.loads(package_path.read_text())
             self.assertEqual(
                 Counter(item["outcome"] for item in package["check_results"]),
-                {"PASS": 3, "FINDING": 2, "NOT_ASSESSED": 2},
+                {"PASS": 4, "FINDING": 3, "NOT_ASSESSED": 2},
             )
             not_assessed = {
                 item["check_id"]: item
@@ -118,14 +118,14 @@ class SyntheticDemoTest(unittest.TestCase):
                 self.assertFalse(app.exception)
                 self.assertEqual(
                     [tab.label for tab in app.tabs],
-                    ["Overview", "Explore evidence", "Officer review", "Export package"],
+                    ["Overview", "Explore evidence", "Drawing scan", "Copilot", "Officer review", "Export package"],
                 )
                 self.assertEqual(
                     {item.label: item.value for item in app.metric},
                     {
-                        "Checks recorded": "7",
-                        "Pass": "3",
-                        "Findings": "2",
+                        "Checks recorded": "9",
+                        "Pass": "4",
+                        "Findings": "3",
                         "Not assessed": "2",
                     },
                 )

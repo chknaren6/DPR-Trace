@@ -17,6 +17,8 @@ from dpr_trace.adapters.pdf_tables import discover_candidate_pages
 from dpr_trace.export import render_review_pdf
 from dpr_trace.extractors.pdf import inspect_pdf, render_evidence_crop
 from dpr_trace.models import Evidence, ReviewStatus, SourceFile
+from dpr_trace.observations import draft_observation
+from dpr_trace.copilot import answer_question
 from dpr_trace.provenance import source_file_from_bytes
 from dpr_trace.storage import (
     list_recent_runs,
@@ -334,7 +336,9 @@ def main() -> None:
                 boq_input=boq_input,
                 boq_rule_config=boq_rule_config,
                 boq_integrity_rule_config=(
-                    load_boq_rule(BOQ_INTEGRITY_RULE_PACK_PATH) if boq_input else None
+                    load_boq_rule(BOQ_INTEGRITY_RULE_PACK_PATH)
+                    if boq_input and BOQ_INTEGRITY_RULE_PACK_PATH.exists()
+                    else None
                 ),
                 span_rule_config=span_rule_config,
                 coverage_rule_config=coverage_rule_config,
@@ -505,8 +509,11 @@ def _render_run(
     for result in results:
         counts[result["outcome"]] = counts.get(result["outcome"], 0) + 1
 
-    overview_tab, evidence_tab, review_tab, package_tab = st.tabs(
-        ["Overview", "Explore evidence", "Officer review", "Export package"]
+    overview_tab, evidence_tab, scan_tab, copilot_tab, review_tab, package_tab = st.tabs(
+        [
+            "Overview", "Explore evidence", "Drawing scan",
+            "Copilot", "Officer review", "Export package",
+        ]
     )
     with overview_tab:
         _render_overview(package, results, counts)
@@ -532,8 +539,110 @@ def _render_run(
             content_by_source,
             package,
         )
+    with scan_tab:
+        _render_drawing_scan_tab()
+    with copilot_tab:
+        _render_copilot_tab(results, findings, evidence_by_id, result_by_id, source_by_id)
     with package_tab:
         _render_package_tab(package, manifest_by_hash)
+
+
+def _render_drawing_scan_tab() -> None:
+    st.caption(
+        "Detection aid for drawing pages (GADs, TCS sheets, plan and profile). "
+        "It counts annotation regions and highlights dimension-like text; purely "
+        "graphical regions are marked for officer review. No compliance verdict "
+        "is derived from drawings in this prototype."
+    )
+    upload = st.file_uploader(
+        "Drawing PDF", type=["pdf"], key="drawing_scan_upload"
+    )
+    if upload is None:
+        st.info("Upload a drawing PDF (for example a GAD or TCS sheet) to scan.")
+        return
+    import fitz  # noqa: PLC0415
+    from dpr_trace.adapters.drawing_scan import scan_drawing_page  # noqa: PLC0415
+
+    content = upload.getvalue()
+    try:
+        document = fitz.open(stream=content, filetype="pdf")
+    except Exception as exc:
+        st.error(f"Could not open PDF: {exc}")
+        return
+    page_number = st.number_input(
+        "Page", min_value=1, max_value=document.page_count, value=1, step=1,
+        key="drawing_scan_page",
+    )
+    dpi = st.select_slider("Render DPI", options=[110, 150, 200], value=150)
+    if not st.button("Scan page", key="drawing_scan_button"):
+        return
+    with st.spinner("Scanning drawing page…"):
+        scan = scan_drawing_page(document, int(page_number), dpi=dpi)
+    stats = scan.stats
+    metrics = st.columns(5)
+    metrics[0].metric("Annotation regions", stats["annotation_regions"])
+    metrics[1].metric("Text regions", stats["text_regions"])
+    metrics[2].metric("Dimension annotations", stats["dimension_annotations"])
+    metrics[3].metric("Graphic-only regions", stats["graphic_regions_without_text"])
+    metrics[4].metric("Text layer", "Yes" if stats["text_layer_present"] else "No")
+    if not stats["text_layer_present"]:
+        st.warning(
+            "No embedded text layer on this page — annotation regions cannot be "
+            "classified; OCR is intentionally out of scope, so this page needs "
+            "officer review."
+        )
+    st.image(scan.image_png, caption=f"Page {page_number} — orange = dimension-like text, green = text region, red = graphic-only region")
+    if stats["dimension_strings"]:
+        st.subheader("Dimension-like annotations detected")
+        st.caption("Cited from the embedded text layer; not independently verified.")
+        st.dataframe(
+            [{"#": i + 1, "Annotation": item["text"]} for i, item in enumerate(stats["dimension_strings"])],
+            width="stretch", hide_index=True,
+        )
+
+
+def _render_copilot_tab(
+    results: list[dict],
+    findings: list[dict],
+    evidence_by_id: dict[str, dict],
+    result_by_id: dict[str, dict],
+    source_by_id: dict[str, dict],
+) -> None:
+    st.caption(
+        "Bounded copilot — answers only from this run's cited evidence and "
+        "check results. If the run contains no matching record it says so; "
+        "it never invents an answer."
+    )
+    suggestions = [
+        "Show me all findings",
+        "Which structures are unmatched between the documents?",
+        "Any declared count discrepancies?",
+        "Show chainage conflicts",
+        "What is not assessed and why?",
+        "BOQ totals and duplicates",
+    ]
+    picked = st.selectbox("Try a suggested question", [""] + suggestions, index=0)
+    question = st.text_input(
+        "Ask about this run",
+        value=picked,
+        placeholder="e.g. Which minor intersections are missing from the Main Report?",
+    )
+    if not question.strip():
+        return
+    response = answer_question(
+        question, results, findings, evidence_by_id, result_by_id, source_by_id
+    )
+    st.write(response["answer"])
+    for entry in response["entries"]:
+        with st.expander(f"{entry['label']} — {entry['text'][:110]}"):
+            st.write(entry["text"])
+            for citation in entry["citations"]:
+                st.caption(
+                    f"{citation['file']} · p.{citation['page']} · "
+                    f"{citation['locator']}: {citation['value']}"
+                )
+            if not entry["citations"]:
+                st.caption("Cited via the linked check result.")
 
 
 def _render_overview(package: dict, results: list[dict], counts: dict[str, int]) -> None:
@@ -877,6 +986,17 @@ def _render_findings_tab(
         f"Review state: {selected_finding['review_status']}"
     )
     st.write(f"Suggested action: {selected_finding['suggested_action']}")
+    linked_for_observation = [
+        evidence_by_id[evidence_id]
+        for evidence_id in result.get("evidence_ids", [])
+        if evidence_id in evidence_by_id
+    ]
+    observation = draft_observation(
+        selected_finding, result, linked_for_observation, source_by_id
+    )
+    with st.expander("Draft observation (template-assembled from cited evidence)", expanded=True):
+        st.write(observation["observation_text"])
+        st.caption(observation["draft_basis"])
     if selected_finding.get("match_status") == "CANDIDATE_MATCH":
         st.warning(
             "Candidate match. Confirm structure identity before resolving this comparison."

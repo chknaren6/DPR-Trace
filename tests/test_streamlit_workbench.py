@@ -144,7 +144,7 @@ class StreamlitWorkbenchTest(unittest.TestCase):
                 self.assertFalse(app.exception)
                 self.assertEqual(
                     [tab.label for tab in app.tabs],
-                    ["Overview", "Explore evidence", "Officer review", "Export package"],
+                    ["Overview", "Explore evidence", "Drawing scan", "Copilot", "Officer review", "Export package"],
                 )
                 self.assertTrue(any("Validation saved" in item.value for item in app.success))
                 self.assertEqual(
