@@ -29,4 +29,6 @@ build/
 /tests/boq_golden_set.json
 
 # Local planning documents are intentionally not part of the GitHub source commit.
+/docs/currentreport.md
+/docs/target.md
 /docs/*.md
