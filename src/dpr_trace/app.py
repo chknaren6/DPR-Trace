@@ -119,7 +119,7 @@ def main() -> None:
             "Pages": actual.page_count if actual else expected["page_count"],
         })
     st.subheader("Live source manifest verification")
-    st.dataframe(manifest_rows, use_container_width=True, hide_index=True)
+    st.dataframe(manifest_rows, width="stretch", hide_index=True)
     if rejected_files:
         st.warning(
             "Ignored file(s) not uniquely matched to the manifest: "
@@ -161,11 +161,12 @@ def main() -> None:
             for role, (source, content) in source_inputs.items():
                 for candidate in discover_candidate_pages(content):
                     discovery_rows.append({"Source role": role, **candidate})
-            st.dataframe(discovery_rows, use_container_width=True, hide_index=True)
+            st.dataframe(discovery_rows, width="stretch", hide_index=True)
             if not discovery_rows:
                 st.caption("No text-layer pages matched the simple discovery indicators.")
 
-    if st.button("Run configured validation", type="primary", use_container_width=True):
+    if st.button("Run configured validation", type="primary", width="stretch"):
+        st.session_state.pop("review_message", None)
         try:
             bundle = run_configured_validation(
                 source_inputs=source_inputs,
@@ -233,6 +234,9 @@ def _render_run(
     }
 
     st.divider()
+    review_message = st.session_state.get("review_message")
+    if review_message:
+        st.success(review_message)
     st.subheader("Run coverage")
     st.caption(
         f"{run['run_id']} · {run['timestamp']} · {run['rule_pack_version']} · "
@@ -275,7 +279,7 @@ def _render_run(
             }
             for rule_id, group in sorted(coverage_by_rule.items())
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -292,7 +296,7 @@ def _render_run(
                 }
                 for source in package["source_files"]
             ],
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
         inventory = source_manifest.get("inventory", [])
@@ -309,7 +313,7 @@ def _render_run(
                     }
                     for item in inventory
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
             with st.expander("Recorded worksheet names", expanded=False):
@@ -331,7 +335,7 @@ def _render_run(
             }
             for result in results
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -352,7 +356,7 @@ def _render_run(
             }
             for item in evidence_records
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
     search_query = st.text_input(
@@ -376,7 +380,7 @@ def _render_run(
                     }
                     for item in search_rows
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
             if not search_rows:
@@ -430,7 +434,7 @@ def _render_run(
                     st.image(
                         render_evidence_crop(content, model_evidence),
                         caption="Source row crop; red outline marks the exact chainage cell",
-                        use_container_width=True,
+                        width="stretch",
                     )
                 else:
                     st.warning("Re-upload this source file to preview its evidence crop.")
@@ -467,7 +471,9 @@ def _render_run(
                         ReviewStatus(decision_choice),
                         reason,
                     )
-                    st.success(f"Decision saved to review history ({event_id}).")
+                    st.session_state["review_message"] = (
+                        f"Decision saved to review history ({event_id})."
+                    )
                     st.rerun()
                 except Exception as exc:
                     st.error(f"Decision was not saved: {exc}")
@@ -478,7 +484,7 @@ def _render_run(
         ]
         if history:
             with st.expander("Review history"):
-                st.dataframe(history, use_container_width=True, hide_index=True)
+                st.dataframe(history, width="stretch", hide_index=True)
     else:
         st.success("No chainage conflicts were flagged in this run. The PASS comparisons remain available above.")
 
@@ -494,7 +500,7 @@ def _render_run(
             data=json_bytes,
             file_name=f"dpr-trace-{run['run_id']}.json",
             mime="application/json",
-            use_container_width=True,
+            width="stretch",
         )
     with pdf_col:
         try:
@@ -504,7 +510,7 @@ def _render_run(
                 data=pdf_bytes,
                 file_name=f"dpr-trace-{run['run_id']}.pdf",
                 mime="application/pdf",
-                use_container_width=True,
+                width="stretch",
             )
         except Exception as exc:
             st.warning(f"PDF export is unavailable: {exc}")
