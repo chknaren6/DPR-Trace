@@ -1,0 +1,27 @@
+# Python environments and generated files
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local configuration and databases
+.env
+*.sqlite
+*.sqlite3
+*.db
+
+# Hackathon sample data and generated review material
+/NH753B Sagbara Netrang-*.zip
+/sample_data/
+/data/raw/
+/data/processed/
+/runs/
+/artifacts/
+
+# Local planning documents are intentionally not part of the GitHub source commit.
+/docs/*.md
