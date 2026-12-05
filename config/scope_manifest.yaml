@@ -324,6 +324,62 @@ coverage_check:
   rule_pack: config/rules/r-cov-01.yaml
   tables: all
 
+declared_count_checks:
+  - group_id: flyover_counts
+    label: Flyover declared-count consistency
+    declared:
+      - {count_id: mr_flyover_total, role: main_report, page: 32, anchor: "Flyover", declared_total: 2, display_name: "Main Report Table 6-8 Flyover (Total)"}
+      - {count_id: sb_flyover_total, role: schedule_b, page: 44, anchor: "Flyover", declared_total: 2, display_name: "Schedule B §7.7 Flyover"}
+    detail_tables: [main_report_flyovers, schedule_b_flyovers]
+  - group_id: major_bridge_counts
+    label: Major bridge declared-count consistency
+    declared:
+      - {count_id: mr_major_bridge_total, role: main_report, page: 32, anchor: "Major Bridge", declared_total: 6, display_name: "Main Report Table 6-8 Major Bridge (Total)"}
+      - {count_id: sb_major_bridge_total, role: schedule_b, page: 44, anchor: "Major Bridge", declared_total: 5, display_name: "Schedule B §7.7 Major Bridge"}
+    detail_tables: [schedule_b_new_major_bridges]
+  - group_id: minor_bridge_counts
+    label: Minor bridge declared-count consistency
+    declared:
+      - {count_id: mr_minor_bridge_total, role: main_report, page: 32, anchor: "Minor Bridge", declared_total: 30, display_name: "Main Report Table 6-8 Minor Bridge (Total)"}
+      - {count_id: sb_minor_bridge_total, role: schedule_b, page: 44, anchor: "Minor Bridge", declared_total: 26, display_name: "Schedule B §7.7 Minor Bridge"}
+    detail_tables: []
+  - group_id: box_culvert_counts
+    label: Box culvert declared-count consistency
+    declared:
+      - {count_id: mr_box_culvert_total, role: main_report, page: 32, anchor: "Box Culvert", declared_total: 95, display_name: "Main Report Table 6-8 Box Culvert (Total)"}
+      - {count_id: sb_box_culvert_total, role: schedule_b, page: 44, anchor: "Box Culverts", declared_total: 92, display_name: "Schedule B §7.7 Box Culverts"}
+    detail_tables: [schedule_b_box_culverts_new, schedule_b_culverts_recon]
+  - group_id: pipe_culvert_counts
+    label: Pipe culvert declared-count consistency
+    declared:
+      - {count_id: mr_pipe_culvert_total, role: main_report, page: 32, anchor: "Pipe Culvert", declared_total: 22, display_name: "Main Report Table 6-8 Pipe Culvert (Total)"}
+      - {count_id: sb_pipe_culvert_total, role: schedule_b, page: 45, anchor: "Pipe Culverts", declared_total: 22, display_name: "Schedule B §7.7 Pipe Culverts"}
+    detail_tables: [schedule_b_pipe_culverts]
+  - group_id: pup_counts
+    label: PUP declared-count consistency
+    declared:
+      - {count_id: mr_pup_total, role: main_report, page: 32, anchor: "Pedestrian", declared_total: 11, display_name: "Main Report Table 6-8 PUP (Total)"}
+      - {count_id: sb_pup_total, role: schedule_b, page: 45, anchor: "PUP", declared_total: 12, display_name: "Schedule B §7.7 PUP"}
+    detail_tables: [main_report_pups, schedule_b_pups]
+  - group_id: vup_counts
+    label: VUP declared-count consistency
+    declared:
+      - {count_id: mr_vup_total, role: main_report, page: 32, anchor: "Vehicular", declared_total: 7, display_name: "Main Report Table 6-8 VUP (Total)"}
+      - {count_id: sb_vup_total, role: schedule_b, page: 44, anchor: "VUP", declared_total: 7, display_name: "Schedule B §7.7 VUP"}
+    detail_tables: [main_report_vups, schedule_b_vups]
+  - group_id: lvup_counts
+    label: LVUP declared-count consistency
+    declared:
+      - {count_id: mr_lvup_total, role: main_report, page: 32, anchor: "Light Vehicular", declared_total: 12, display_name: "Main Report Table 6-8 LVUP (Total)"}
+      - {count_id: sb_lvup_total, role: schedule_b, page: 44, anchor: "LVUP", declared_total: 12, display_name: "Schedule B §7.7 LVUP"}
+    detail_tables: [main_report_lvups, schedule_b_lvups]
+  - group_id: fob_counts
+    label: FOB declared-count consistency
+    declared:
+      - {count_id: mr_fob_total, role: main_report, page: 32, anchor: "Foot Over", declared_total: 2, display_name: "Main Report Table 6-8 FOB (Total)"}
+      - {count_id: sb_fob_total, role: schedule_b, page: 45, anchor: "FOB", declared_total: 2, display_name: "Schedule B §7.7 FOB"}
+    detail_tables: [main_report_fobs, schedule_b_fobs]
+
 coverage_only_checks:
   - check_id: R-BOQ-01
     rule_version: 1.0.0

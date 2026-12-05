@@ -134,6 +134,27 @@ def validate_configuration(
                 f"Comparison {comparison.get('group_id')!r} span_check must be true or false"
             )
 
+    roles = set(scope_manifest.get("source_ids_by_role", {}))
+    count_groups = scope_manifest.get("declared_count_checks", [])
+    group_ids = [item.get("group_id") for item in count_groups]
+    if None in group_ids or len(set(group_ids)) != len(group_ids):
+        raise ConfigurationError("Declared-count group IDs must be present and unique")
+    for group in count_groups:
+        for entry in group.get("declared", []):
+            if entry.get("role") not in roles:
+                raise ConfigurationError(
+                    f"Declared count {entry.get('count_id')!r} references unknown role"
+                )
+            if not entry.get("anchor") or "declared_total" not in entry:
+                raise ConfigurationError(
+                    f"Declared count {entry.get('count_id')!r} needs anchor and declared_total"
+                )
+        for table_ref in group.get("detail_tables", []):
+            if table_ref not in table_ids:
+                raise ConfigurationError(
+                    f"Declared-count group {group.get('group_id')!r} references unknown table"
+                )
+
     coverage_scope = scope_manifest.get("coverage_check")
     if coverage_scope is not None:
         configured = coverage_scope.get("tables", "all")

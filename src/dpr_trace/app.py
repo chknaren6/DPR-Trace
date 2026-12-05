@@ -36,6 +36,7 @@ BOQ_RULE_PACK_PATH = Path("config/rules/r-boq-01.yaml")
 SPAN_RULE_PACK_PATH = Path("config/rules/r-st-01.yaml")
 COVERAGE_RULE_PACK_PATH = Path("config/rules/r-cov-01.yaml")
 PRESENCE_RULE_PACK_PATH = Path("config/rules/r-pr-01.yaml")
+COUNT_RULE_PACK_PATH = Path("config/rules/r-cnt-01.yaml")
 
 
 def main() -> None:
@@ -65,6 +66,9 @@ def main() -> None:
             for item in scope_manifest.get("comparisons", [])
         ):
             presence_rule_config = load_boq_rule(PRESENCE_RULE_PACK_PATH)
+        count_rule_config = None
+        if scope_manifest.get("declared_count_checks"):
+            count_rule_config = load_boq_rule(COUNT_RULE_PACK_PATH)
     except Exception as exc:
         st.error(f"Validation configuration could not be loaded: {exc}")
         return
@@ -331,6 +335,7 @@ def main() -> None:
                 span_rule_config=span_rule_config,
                 coverage_rule_config=coverage_rule_config,
                 presence_rule_config=presence_rule_config,
+                count_rule_config=count_rule_config,
             )
             save_validation_bundle(DATABASE_PATH, bundle)
             st.session_state["active_run_id"] = bundle.run.run_id

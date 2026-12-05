@@ -28,6 +28,7 @@ from dpr_trace.models import (
 from dpr_trace.provenance import sha256_bytes
 from dpr_trace.matching import pair_rows
 from dpr_trace.rules.coverage import assess_table_coverage
+from dpr_trace.rules.declared_counts import assess_declared_count_group
 from dpr_trace.rules.structure import compare_span
 from dpr_trace.rules.severity_policy import (
     SEVERITY_POLICY_VERSION,
@@ -62,6 +63,7 @@ def run_configured_validation(
     span_rule_config: dict[str, Any] | None = None,
     coverage_rule_config: dict[str, Any] | None = None,
     presence_rule_config: dict[str, Any] | None = None,
+    count_rule_config: dict[str, Any] | None = None,
 ) -> ValidationBundle:
     """Run the configured comparisons after source role/hash/page verification."""
     sources_by_id = {
@@ -322,6 +324,19 @@ def run_configured_validation(
             )
             results.extend(coverage_outcome.results)
             findings.extend(coverage_outcome.findings)
+
+    for group in scope_manifest.get("declared_count_checks", []):
+        count_outcome = assess_declared_count_group(
+            run,
+            group,
+            extracted,
+            source_by_role,
+            source_content_by_id,
+            count_rule_config or {},
+        )
+        evidence_by_id.update({item.evidence_id: item for item in count_outcome.evidence})
+        results.extend(count_outcome.results)
+        findings.extend(count_outcome.findings)
 
     if boq_source is not None and boq_rule_config is not None and boq_scope is not None:
         boq_extraction = extract_boq_rows(

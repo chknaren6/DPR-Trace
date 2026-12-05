@@ -1,0 +1,9 @@
+rule_id: R-CNT-01
+version: 1.0.0
+severity_policy_version: severity-policy-prototype-v2.0
+tested_field: declared_count
+note: >-
+  Declared structure counts in summary tables (e.g. Main Report Table 6-8,
+  Schedule B section 7.7) are citation-verified on the configured page, then
+  compared across documents and against configured detail-table row counts.
+  A FINDING reports every cited number; it never decides which is correct.
