@@ -34,11 +34,20 @@ The Portable Review Package is validated against `schemas/review_package_v1.json
 python -m venv .venv
 source .venv/bin/activate
 pip install -e .
-python scripts/prepare_sample.py "/path/to/downloaded-sample.zip"
+python scripts/prepare_sample.py "/path/to/downloaded-sample.zip" --include-inventory
+python scripts/validate_run.py --input-dir sample_data/private
 streamlit run src/dpr_trace/app.py
 ```
 
-Upload the PDF files declared in `data/manifest.json`. The app verifies their hashes before it allows a validation run. The `sample_data/private/` directory, local database and private sample golden set are excluded from Git.
+`prepare_sample.py` extracts only hash-listed PDFs by default. `--include-inventory` also extracts files explicitly marked available for optional validation, including the inventoried workbook. `validate_run.py` runs the manifest-scoped checks without the UI and writes a SQLite run plus schema-validated JSON/PDF under ignored `runs/<run_id>/`. Add the exact inventoried workbook to enable R-BOQ-01:
+
+```bash
+python scripts/validate_run.py \
+  --input-dir sample_data/private \
+  --boq-file "sample_data/private/Cost Estimate - Road works (R4) (15.09.2026).xlsx"
+```
+
+The Streamlit app verifies hashes before a run too. The `sample_data/private/` directory, local database, generated review packages and private sample golden set are excluded from Git.
 
 ## Local Docker run
 
