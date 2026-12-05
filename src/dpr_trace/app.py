@@ -47,9 +47,32 @@ BOQ_INTEGRITY_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-boq-02.yaml"
 def main() -> None:
     st.set_page_config(page_title="DPR Trace", layout="wide")
     _apply_workbench_theme()
-    st.title("DPR Trace")
-    st.caption("Evidence-linked validation for highway project appraisal")
-    st.markdown("Extract evidence · Run deterministic checks · Record officer review")
+    st.markdown(
+        """
+        <div class="dpr-head">
+          <div class="dpr-mark">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path d="M3 16 L21 16" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M6 16 L6 12" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M12 16 L12 9.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M18 16 L18 12" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+              <circle cx="12" cy="6.5" r="1.7" fill="#ffffff"/>
+            </svg>
+          </div>
+          <div>
+            <div class="dpr-title">DPR Trace</div>
+            <div class="dpr-sub">Evidence-linked validation for highway DPR appraisal — every result reproducible from its cited source</div>
+          </div>
+        </div>
+        <div class="dpr-flow">
+          <div class="dpr-step"><b><span class="n">1</span>Ingest</b>Manifest-listed sources verified by SHA-256 before anything runs</div>
+          <div class="dpr-step"><b><span class="n">2</span>Extract</b>Anchored table rows cited to page, cell and bounding box</div>
+          <div class="dpr-step"><b><span class="n">3</span>Check</b>Six deterministic rule families — chainage, span, presence, declared counts, coverage, BOQ integrity</div>
+          <div class="dpr-step"><b><span class="n">4</span>Review</b>Findings drafted with their citations; the officer decides</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     try:
         source_manifest, scope_manifest, rule_config = load_validation_configuration(
@@ -101,6 +124,10 @@ def main() -> None:
             format_func=lambda run_id: _run_label(run_id, recent_runs),
         )
         st.session_state["active_run_id"] = selected_run_id
+    st.sidebar.caption(
+        "Prototype for NHAI Innovation Hackathon 8.0 — deterministic checks, "
+        "citation-gated results, officer-owned decisions."
+    )
 
     with st.container(border=True):
         st.subheader("1 · Add source documents")
@@ -233,7 +260,10 @@ def main() -> None:
                 "Pages": 0,
             })
     st.subheader("2 · Verify sources and run checks")
-    st.subheader("Source verification")
+    st.caption(
+        "Each required role must be matched by the exact manifest bytes. "
+        "Rehashing happens live on upload — a changed file is a new source version, not a silent edit."
+    )
     st.dataframe(manifest_rows, width="stretch", hide_index=True)
     with st.expander("Full SHA-256 provenance", expanded=False):
         full_hash_rows = []
@@ -257,13 +287,16 @@ def main() -> None:
 
     if not uploads and boq_upload is None:
         with st.container(border=True):
-            st.subheader("Validation is ready")
+            st.subheader("Ready to validate")
             st.write(
-                f"Add {len(required_roles)} configured PDF source files to enable a new run. "
-                f"The rule compares {rule_config['tested_field']} after matching on "
-                f"{', '.join(rule_config['identity_fields'])}."
+                f"Add the {len(required_roles)} configured PDF source files above to enable a run. "
+                "Every upload is matched by SHA-256 — files outside the manifest are rejected, "
+                "not guessed at."
             )
-            st.caption("The tested value is excluded from structure identity.")
+            st.caption(
+                f"Chainage rule: tested field {rule_config['tested_field']} (excluded from identity) · "
+                f"identity fields {', '.join(rule_config['identity_fields'])}."
+            )
         run_id = st.session_state.get("active_run_id")
         if run_id:
             try:
@@ -404,6 +437,9 @@ def _apply_workbench_theme() -> None:
             --dpr-line: #dce2dd;
             --dpr-accent: #185c45;
             --dpr-accent-hover: #124633;
+            --dpr-pass: #27825b;
+            --dpr-finding: #b65e35;
+            --dpr-na: #89948e;
         }
         .stApp { background: var(--dpr-page); color: var(--dpr-ink); }
         [data-testid="stHeader"] { background: transparent; }
@@ -426,6 +462,7 @@ def _apply_workbench_theme() -> None:
             color: var(--dpr-accent);
             font-variant-numeric: tabular-nums;
         }
+        [data-testid="stDataFrame"] { font-variant-numeric: tabular-nums; }
         .stButton > button {
             min-height: 40px;
             border-radius: 8px;
@@ -453,11 +490,93 @@ def _apply_workbench_theme() -> None:
             border-radius: 10px;
             overflow: hidden;
         }
+        [data-testid="stExpander"] {
+            background: var(--dpr-surface);
+            border: 1px solid var(--dpr-line);
+            border-radius: 10px;
+        }
         hr { border-color: var(--dpr-line); }
+
+        /* Product header */
+        .dpr-head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+        .dpr-mark {
+            width: 40px; height: 40px; border-radius: 10px; flex: none;
+            background: var(--dpr-accent); display: flex; align-items: center;
+            justify-content: center;
+        }
+        .dpr-mark svg { display: block; }
+        .dpr-title { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; color: var(--dpr-ink); line-height: 1.15; }
+        .dpr-sub { font-size: 14px; color: var(--dpr-secondary); margin-top: 2px; }
+
+        /* Workflow strip — how the tool reads */
+        .dpr-flow {
+            display: flex; gap: 0; margin: 12px 0 4px; border: 1px solid var(--dpr-line);
+            border-radius: 12px; background: var(--dpr-surface); overflow: hidden;
+        }
+        .dpr-step {
+            flex: 1; padding: 12px 16px; border-right: 1px solid var(--dpr-line);
+            font-size: 13px; color: var(--dpr-secondary); line-height: 1.45;
+        }
+        .dpr-step:last-child { border-right: none; }
+        .dpr-step b {
+            display: block; font-weight: 600; color: var(--dpr-ink);
+            font-size: 13px; margin-bottom: 2px;
+        }
+        .dpr-step .n {
+            display: inline-block; width: 18px; height: 18px; line-height: 18px;
+            text-align: center; border-radius: 50%; background: var(--dpr-accent);
+            color: #fff; font-size: 11px; font-weight: 600; margin-right: 6px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Outcome legend + chips — the citation signature */
+        .dpr-legend { display: flex; gap: 20px; margin: 4px 0 16px; font-size: 13px; color: var(--dpr-secondary); flex-wrap: wrap; }
+        .dpr-legend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+        .dpr-legend .dot-pass { background: var(--dpr-pass); }
+        .dpr-legend .dot-finding { background: var(--dpr-finding); }
+        .dpr-legend .dot-na { background: var(--dpr-na); }
+
+        .dpr-chip {
+            display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px; line-height: 1; padding: 5px 8px; border-radius: 6px;
+            background: #eef2ef; color: var(--dpr-ink); border: 1px solid var(--dpr-line);
+            margin: 2px 4px 2px 0; font-variant-numeric: tabular-nums;
+        }
+        .dpr-chip-major { background: #f7ece4; border-color: #e3c4ab; color: #8a441f; }
+        .dpr-chip-pending { background: #f0f1ef; color: var(--dpr-secondary); }
+        .dpr-chip-pass { background: #e6f2ec; border-color: #bcd9ca; color: var(--dpr-accent); }
+
+        /* Finding card */
+        .dpr-finding {
+            background: var(--dpr-surface); border: 1px solid var(--dpr-line);
+            border-left: 3px solid var(--dpr-finding); border-radius: 10px;
+            padding: 14px 18px; margin: 8px 0 12px;
+        }
+        .dpr-finding .summary { font-weight: 600; font-size: 15px; color: var(--dpr-ink); margin-bottom: 6px; }
+        .dpr-finding .meta { font-size: 13px; color: var(--dpr-secondary); }
         </style>
         """,
         unsafe_allow_html=True,
     )
+
+
+def _outcome_chip(outcome: str) -> str:
+    cls = {
+        "PASS": "dpr-chip-pass",
+        "FINDING": "dpr-chip-major",
+        "NOT_ASSESSED": "dpr-chip-pending",
+    }.get(outcome, "dpr-chip-pending")
+    return f'<span class="dpr-chip {cls}">{outcome}</span>'
+
+
+def _severity_chip(severity: str) -> str:
+    cls = "dpr-chip-major" if severity in {"Critical", "Major"} else "dpr-chip-pending"
+    return f'<span class="dpr-chip {cls}">{severity}</span>'
+
+
+def _cite_chip(text: str) -> str:
+    safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return f'<span class="dpr-chip">{safe}</span>'
 
 
 def _render_run(
@@ -659,9 +778,12 @@ def _render_copilot_tab(
         with st.expander(f"{entry['label']} — {entry['text'][:110]}"):
             st.write(entry["text"])
             for citation in entry["citations"]:
-                st.caption(
-                    f"{citation['file']} · p.{citation['page']} · "
-                    f"{citation['locator']}: {citation['value']}"
+                st.markdown(
+                    _cite_chip(
+                        f"{citation['file']} · p.{citation['page']} · "
+                        f"{citation['locator']}: {citation['value']}"
+                    ),
+                    unsafe_allow_html=True,
                 )
             if not entry["citations"]:
                 st.caption("Cited via the linked check result.")
@@ -674,6 +796,14 @@ def _render_overview(package: dict, results: list[dict], counts: dict[str, int])
     metrics[1].metric("Pass", counts["PASS"])
     metrics[2].metric("Findings", counts["FINDING"])
     metrics[3].metric("Not assessed", counts["NOT_ASSESSED"])
+    st.markdown(
+        '<div class="dpr-legend">'
+        '<span><span class="dot dot-pass"></span><b>PASS</b> — both cited values agree</span>'
+        '<span><span class="dot dot-finding"></span><b>FINDING</b> — cited values conflict, or a record is absent; opens to its evidence</span>'
+        '<span><span class="dot dot-na"></span><b>NOT ASSESSED</b> — required input missing or a citation failed; abstained, never guessed</span>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
 
     coverage_by_rule: dict[str, list[dict]] = {}
     for result in results:
@@ -710,13 +840,21 @@ def _render_overview(package: dict, results: list[dict], counts: dict[str, int])
             alt="Stacked count of pass, finding and not assessed results for each check",
         )
     st.subheader("Results")
+    finding_by_result = {
+        finding["result_id"]: finding for finding in package.get("findings", [])
+    }
     st.dataframe(
         [
             {
                 "Rule": f"{result['rule_id']} v{result['rule_version']}",
                 "Outcome": result["outcome"],
                 "Match": result.get("match_status") or "—",
-                "Verdict": result.get("verdict_status") or "—",
+                "Severity": (
+                    finding_by_result.get(result["result_id"], {}).get("severity") or "—"
+                ),
+                "Impact": (
+                    finding_by_result.get(result["result_id"], {}).get("impact_type") or "—"
+                ),
                 "Reason": result.get("not_assessed_reason") or "—",
                 "Summary": result["summary"],
                 "Evidence links": len(result.get("evidence_ids", [])),
@@ -944,9 +1082,9 @@ def _render_evidence_item(
         if item.get("worksheet_name"):
             location = f"{item['worksheet_name']}!{item['cell_ref']}"
         else:
-            location = f"PDF page {item['page']} · {item['locator']}"
+            location = f"p.{item['page']} · {item['locator']}"
         st.write(source.get("file_name", source_id))
-        st.caption(location)
+        st.markdown(_cite_chip(location), unsafe_allow_html=True)
         st.write(
             f"Raw value: {item['raw_value']}  ·  Normalized: "
             f"{item['normalized_value']} {item.get('unit') or ''}".rstrip()
@@ -1002,10 +1140,14 @@ def _render_findings_tab(
     selected_finding = finding_by_id[selected_finding_id]
     result = result_by_id[selected_finding["result_id"]]
     st.markdown(
-        f"**{result['summary']}**  \n"
-        f"Impact: {selected_finding['impact_type']}  ·  "
-        f"Severity: {selected_finding['severity']}  ·  "
-        f"Review state: {selected_finding['review_status']}"
+        f'<div class="dpr-finding">'
+        f'<div class="summary">{result["summary"]}</div>'
+        f'<div class="meta">'
+        f'{_severity_chip(selected_finding["severity"])} '
+        f'{_cite_chip(selected_finding["impact_type"])} '
+        f'{_cite_chip("Review: " + selected_finding["review_status"])}'
+        f'</div></div>',
+        unsafe_allow_html=True,
     )
     st.write(f"Suggested action: {selected_finding['suggested_action']}")
     linked_for_observation = [
