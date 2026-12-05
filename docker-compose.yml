@@ -1,0 +1,17 @@
+services:
+  dpr-trace:
+    build: .
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - dpr-trace-state:/app/.dpr_trace
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  dpr-trace-state:

@@ -1,0 +1,17 @@
+.git
+.venv
+__pycache__
+.dpr_trace
+docs
+data
+sample_data
+runs
+artifacts
+*.pdf
+*.zip
+*.xlsx
+*.xls
+*.docx
+*.sqlite
+*.sqlite-*
+*.db

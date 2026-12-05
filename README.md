@@ -27,6 +27,14 @@ streamlit run src/dpr_trace/app.py
 
 On Windows, activate the environment with `.venv\\Scripts\\activate`.
 
+## Local Docker run
+
+```bash
+docker compose up --build
+```
+
+Open `http://127.0.0.1:8501`. The browser port is loopback-only. The SQLite review ledger persists in the `dpr-trace-state` Docker volume; PDF bytes stay in the upload request and are not stored by the app. The Docker build context excludes sample archives, PDFs, spreadsheets, extracted data, and local planning documents. This is a local demo deployment, not a production NHAI integration. `docker compose down -v` deletes the local review ledger.
+
 ## Sample data
 
 The NH-753B sample archive is local hackathon material and is excluded from source control. Do not publish or redistribute it or DPR-derived crops/results outside the official submission rules.
