@@ -142,14 +142,18 @@ class StreamlitWorkbenchTest(unittest.TestCase):
                 self.assertFalse(app.exception)
                 next(button for button in app.button if button.label == "Run configured validation").click().run()
                 self.assertFalse(app.exception)
+                self.assertEqual(
+                    [tab.label for tab in app.tabs],
+                    ["Overview", "Evidence", "Officer review", "Export package"],
+                )
                 self.assertTrue(any("Validation saved" in item.value for item in app.success))
                 self.assertEqual(
                     {item.label: item.value for item in app.metric},
                     {
-                        "Chainage comparisons": "2",
-                        "BOQ rows assessed": "0",
+                        "Checks recorded": "2",
+                        "Pass": "1",
                         "Findings": "1",
-                        "Not assessed results": "0",
+                        "Not assessed": "0",
                     },
                 )
                 download_labels = {item.label for item in app.get("download_button")}
@@ -322,10 +326,10 @@ class StreamlitWorkbenchTest(unittest.TestCase):
                 self.assertEqual(
                     {item.label: item.value for item in app.metric},
                     {
-                        "Chainage comparisons": "1",
-                        "BOQ rows assessed": "1",
+                        "Checks recorded": "2",
+                        "Pass": "1",
                         "Findings": "1",
-                        "Not assessed results": "0",
+                        "Not assessed": "0",
                     },
                 )
                 self.assertTrue(any(item.label == "Download JSON package" for item in app.get("download_button")))

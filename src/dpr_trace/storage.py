@@ -552,7 +552,9 @@ def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
         ).fetchall()
         source_files = [dict(row) for row in source_rows]
         result_rows = connection.execute(
-            "SELECT * FROM check_run_result WHERE run_id = ? ORDER BY result_id", (run_id,)
+            # Preserve validation order: configured comparisons, their source row
+            # order, optional workbook rows, then coverage-only checks.
+            "SELECT * FROM check_run_result WHERE run_id = ? ORDER BY rowid", (run_id,)
         ).fetchall()
         results = []
         evidence_ids: set[str] = set()
@@ -575,7 +577,7 @@ def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
 
         finding_rows = connection.execute(
             """SELECT f.* FROM finding f JOIN check_run_result r ON r.result_id = f.result_id
-               WHERE r.run_id = ? ORDER BY f.finding_id""",
+               WHERE r.run_id = ? ORDER BY r.rowid""",
             (run_id,),
         ).fetchall()
         findings = []
@@ -618,7 +620,7 @@ def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
         if finding_ids:
             placeholders = ",".join("?" for _ in finding_ids)
             rows = connection.execute(
-                f"SELECT * FROM review_event WHERE finding_id IN ({placeholders}) ORDER BY timestamp",
+                f"SELECT * FROM review_event WHERE finding_id IN ({placeholders}) ORDER BY timestamp, event_id",
                 finding_ids,
             ).fetchall()
             review_events = [dict(row) for row in rows]

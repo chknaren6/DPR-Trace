@@ -36,15 +36,10 @@ BOQ_RULE_PACK_PATH = Path("config/rules/r-boq-01.yaml")
 
 def main() -> None:
     st.set_page_config(page_title="DPR Trace", layout="wide")
+    _apply_workbench_theme()
     st.title("DPR Trace")
-    st.caption(
-        "Document extraction proposes evidence; deterministic rules check; officers resolve; "
-        "every result retains its evidence trail."
-    )
-    st.info(
-        "Local-first prototype. Scope, source versions, page segments and matching fields are loaded from configuration. "
-        "PDF processing stays in this app process."
-    )
+    st.caption("Evidence-linked validation for highway project appraisal")
+    st.markdown("Extract evidence · Run deterministic checks · Record officer review")
 
     try:
         source_manifest, scope_manifest, rule_config = load_validation_configuration(
@@ -58,8 +53,15 @@ def main() -> None:
         st.error(f"Validation configuration could not be loaded: {exc}")
         return
 
+    project_reference = str(scope_manifest.get("project_reference") or "")
+    if project_reference.startswith("SYNTHETIC-"):
+        st.warning(
+            "Synthetic demo data. These generated documents and results do not represent an NHAI project."
+        )
+
     recent_runs = list_recent_runs(DATABASE_PATH)
     if recent_runs:
+        st.sidebar.subheader("Saved runs")
         selected_run_id = st.sidebar.selectbox(
             "Recent local runs",
             [run["run_id"] for run in recent_runs],
@@ -67,17 +69,25 @@ def main() -> None:
         )
         st.session_state["active_run_id"] = selected_run_id
 
-    uploads = st.file_uploader(
-        "Upload the PDFs configured in the source manifest",
-        type=["pdf"],
-        accept_multiple_files=True,
-    )
-    boq_upload = st.file_uploader(
-        "Optional BOQ workbook (only the configured worksheet is checked)",
-        type=["xlsx"],
-        accept_multiple_files=False,
-        key="boq_upload",
-    )
+    with st.container(border=True):
+        st.subheader("1 · Add source documents")
+        st.caption(
+            "Upload the hash-listed PDFs required by this run. The workbook is optional and checked only on its configured sheet."
+        )
+        pdf_column, workbook_column = st.columns([2, 1])
+        with pdf_column:
+            uploads = st.file_uploader(
+                "Required source PDFs",
+                type=["pdf"],
+                accept_multiple_files=True,
+            )
+        with workbook_column:
+            boq_upload = st.file_uploader(
+                "Optional BOQ workbook",
+                type=["xlsx"],
+                accept_multiple_files=False,
+                key="boq_upload",
+            )
     required_roles = list(scope_manifest["source_ids_by_role"])
     if len(uploads) < len(required_roles):
         run_id = st.session_state.get("active_run_id")
@@ -89,12 +99,14 @@ def main() -> None:
             except Exception as exc:
                 st.error(f"Could not load the saved run: {exc}")
             return
-        st.markdown(
-            "#### Validation scope\n"
-            f"Upload {len(required_roles)} configured source file(s) to enable validation. "
-            f"The current rule tests `{rule_config['tested_field']}` and uses identity fields "
-            f"{', '.join(rule_config['identity_fields'])}."
-        )
+        with st.container(border=True):
+            st.subheader("2 · Validate the configured scope")
+            st.write(
+                f"Add {len(required_roles)} configured PDF source files to enable validation. "
+                f"The rule compares {rule_config['tested_field']} after matching on "
+                f"{', '.join(rule_config['identity_fields'])}."
+            )
+            st.caption("The tested value is excluded from structure identity.")
         return
 
     expected_by_hash = {
@@ -176,7 +188,8 @@ def main() -> None:
                 "Hash verified": bool(boq_input and live_boq_hash == expected_boq["sha256"]),
                 "Pages": 0,
             })
-    st.subheader("Live source manifest verification")
+    st.subheader("2 · Verify sources and run checks")
+    st.subheader("Source verification")
     st.dataframe(manifest_rows, width="stretch", hide_index=True)
     if rejected_files:
         st.warning(
@@ -199,7 +212,7 @@ def main() -> None:
         "Project reference (optional)",
         value=str(scope_manifest.get("project_reference") or ""),
     )
-    with st.expander("Configured tables and rule", expanded=False):
+    with st.expander("Run scope and matching rule", expanded=False):
         for table in scope_manifest["tables"]:
             pages = ", ".join(str(item["page"]) for item in table["pages"])
             st.write(f"{table['display_name']} · role {table['role']} · PDF page(s) {pages}")
@@ -254,6 +267,68 @@ def main() -> None:
     _render_run(package, content_by_source, source_manifest)
 
 
+def _apply_workbench_theme() -> None:
+    st.markdown(
+        """
+        <style>
+        :root {
+            --dpr-ink: #1f2925;
+            --dpr-secondary: #53615a;
+            --dpr-muted: #69766e;
+            --dpr-page: #f5f6f4;
+            --dpr-surface: #ffffff;
+            --dpr-line: #dce2dd;
+            --dpr-accent: #185c45;
+            --dpr-accent-hover: #124633;
+        }
+        .stApp { background: var(--dpr-page); color: var(--dpr-ink); }
+        [data-testid="stHeader"] { background: transparent; }
+        [data-testid="stMainBlockContainer"] {
+            max-width: 1480px;
+            padding-top: 28px;
+            padding-bottom: 48px;
+        }
+        h1, h2, h3 { color: var(--dpr-ink); letter-spacing: -0.015em; }
+        h1 { font-weight: 600; }
+        [data-testid="stMetric"] {
+            background: var(--dpr-surface);
+            border: 1px solid var(--dpr-line);
+            border-radius: 12px;
+            padding: 16px 20px;
+        }
+        [data-testid="stMetricLabel"] { color: var(--dpr-secondary); }
+        [data-testid="stMetricValue"] {
+            color: var(--dpr-accent);
+            font-variant-numeric: tabular-nums;
+        }
+        .stButton > button {
+            min-height: 40px;
+            border-radius: 8px;
+            transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+        }
+        .stButton > button[kind="primary"],
+        [data-testid="stBaseButton-primary"] {
+            background: var(--dpr-accent);
+            border-color: var(--dpr-accent);
+        }
+        .stButton > button[kind="primary"]:hover,
+        [data-testid="stBaseButton-primary"]:hover {
+            background: var(--dpr-accent-hover);
+            border-color: var(--dpr-accent-hover);
+        }
+        [data-testid="stTabs"] button[role="tab"] { padding: 8px 16px; }
+        [data-testid="stDataFrame"] {
+            border: 1px solid var(--dpr-line);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        hr { border-color: var(--dpr-line); }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def _render_run(
     package: dict,
     content_by_source: dict[str, bytes],
@@ -268,7 +343,7 @@ def _render_run(
     evidence_by_id = {item["evidence_id"]: item for item in evidence_records}
     source_by_id = {item["source_file_id"]: item for item in package["source_files"]}
     manifest_by_hash = {
-        item["sha256"]: item
+        item["sha256"]
         for item in source_manifest.get("sources", []) + source_manifest.get("inventory", [])
     }
     evidence_models = {
@@ -298,34 +373,63 @@ def _render_run(
     }
 
     st.divider()
+    st.subheader("3 · Review this run")
+    st.caption(
+        f"Run {run['run_id']} · {run['timestamp']} · rule pack {run['rule_pack_version']} · "
+        f"severity policy {run['severity_policy_version']} · "
+        f"{len(package['source_files'])} source files · Machine-generated for officer review"
+    )
     review_message = st.session_state.get("review_message")
     if review_message:
         st.success(review_message)
-    st.subheader("Run coverage")
-    st.caption(
-        f"{run['run_id']} · {run['timestamp']} · {run['rule_pack_version']} · "
-        f"{run['severity_policy_version']} · {len(package['source_files'])} source files · "
-        "Machine-generated for officer review"
-    )
+
     counts = {name: 0 for name in ("PASS", "FINDING", "NOT_ASSESSED")}
     for result in results:
         counts[result["outcome"]] = counts.get(result["outcome"], 0) + 1
-    chainage_checked = [
-        result for result in results
-        if result["check_id"] == "R-CH-01" and result["outcome"] in {"PASS", "FINDING"}
-    ]
-    coverage_columns = st.columns(4)
-    coverage_columns[0].metric("Chainage comparisons", len(chainage_checked))
-    boq_checked = [
-        result for result in results
-        if result["check_id"] == "R-BOQ-01" and result["outcome"] in {"PASS", "FINDING"}
-    ]
-    coverage_columns[1].metric("BOQ rows assessed", len(boq_checked))
-    coverage_columns[2].metric("Findings", counts["FINDING"])
-    coverage_columns[3].metric("Not assessed results", counts["NOT_ASSESSED"])
+
+    overview_tab, evidence_tab, review_tab, package_tab = st.tabs(
+        ["Overview", "Evidence", "Officer review", "Export package"]
+    )
+    with overview_tab:
+        _render_overview(package, results, counts)
+    with evidence_tab:
+        _render_evidence_tab(
+            package,
+            results,
+            result_by_id,
+            evidence_by_id,
+            evidence_models,
+            source_by_id,
+            content_by_source,
+            run,
+        )
+    with review_tab:
+        _render_findings_tab(
+            findings,
+            finding_by_id,
+            result_by_id,
+            evidence_by_id,
+            evidence_models,
+            source_by_id,
+            content_by_source,
+            package,
+        )
+    with package_tab:
+        _render_package_tab(package, manifest_by_hash)
+
+
+def _render_overview(package: dict, results: list[dict], counts: dict[str, int]) -> None:
+    st.caption("Coverage is reported per check result. Not assessed means the check lacked its required inputs.")
+    metrics = st.columns(4)
+    metrics[0].metric("Checks recorded", len(results))
+    metrics[1].metric("Pass", counts["PASS"])
+    metrics[2].metric("Findings", counts["FINDING"])
+    metrics[3].metric("Not assessed", counts["NOT_ASSESSED"])
+
     coverage_by_rule: dict[str, list[dict]] = {}
     for result in results:
         coverage_by_rule.setdefault(result["check_id"], []).append(result)
+    st.subheader("Check coverage")
     st.dataframe(
         [
             {
@@ -333,78 +437,63 @@ def _render_run(
                 "Pass": sum(item["outcome"] == "PASS" for item in group),
                 "Finding": sum(item["outcome"] == "FINDING" for item in group),
                 "Not assessed": sum(item["outcome"] == "NOT_ASSESSED" for item in group),
-                "Reason / verdict": "; ".join(sorted({
+                "Coverage note": "; ".join(sorted({
                     item.get("not_assessed_reason") or item.get("verdict_status")
                     for item in group
                     if item.get("not_assessed_reason") or item.get("verdict_status")
-                })) or "—",
+                })) or "Assessed",
             }
             for rule_id, group in sorted(coverage_by_rule.items())
         ],
         width="stretch",
         hide_index=True,
     )
-
-    with st.expander("Source manifest", expanded=False):
-        st.dataframe(
-            [
-                {
-                    "File": source["file_name"],
-                    "Pages": source["page_count"],
-                    "Recorded SHA-256": source["file_hash"],
-                    "Current manifest": (
-                        "MATCH" if source["file_hash"] in manifest_by_hash else "DIFFERENT VERSION"
-                    ),
-                }
-                for source in package["source_files"]
-            ],
-            width="stretch",
-            hide_index=True,
-        )
-        inventory = source_manifest.get("inventory", [])
-        if inventory:
-            st.caption("Reference files are inventoried; a workbook enters a run only when selected and hash-verified.")
-            st.dataframe(
-                [
-                    {
-                        "Reference file": item["file_name"],
-                        "Type": item["file_type"],
-                        "SHA-256": item["sha256"],
-                        "Worksheets recorded": len(item.get("sheet_names", [])),
-                        "Available for optional validation": item.get(
-                            "available_for_optional_validation", False
-                        ),
-                        "In default run": item.get("included_in_default_run", False),
-                    }
-                    for item in inventory
-                ],
-                width="stretch",
-                hide_index=True,
-            )
-            with st.expander("Recorded worksheet names", expanded=False):
-                for item in inventory:
-                    st.markdown(f"**{item['file_name']}**")
-                    st.write(", ".join(item.get("sheet_names", [])))
-
-    st.subheader("Check results")
+    st.subheader("Results")
     st.dataframe(
         [
             {
                 "Rule": f"{result['rule_id']} v{result['rule_version']}",
-                "Result": result["outcome"],
+                "Outcome": result["outcome"],
                 "Match": result.get("match_status") or "—",
                 "Verdict": result.get("verdict_status") or "—",
-                "Not assessed reason": result.get("not_assessed_reason") or "—",
+                "Reason": result.get("not_assessed_reason") or "—",
                 "Summary": result["summary"],
-                "Evidence": len(result.get("evidence_ids", [])),
+                "Evidence links": len(result.get("evidence_ids", [])),
             }
             for result in results
         ],
         width="stretch",
         hide_index=True,
     )
+    with st.expander("Run and source versions"):
+        st.json({
+            "run_id": package["run"]["run_id"],
+            "timestamp": package["run"]["timestamp"],
+            "application_version": package["run"]["app_version"],
+            "rule_pack_version": package["run"]["rule_pack_version"],
+            "severity_policy_version": package["run"]["severity_policy_version"],
+            "source_files": [
+                {
+                    "file_name": item["file_name"],
+                    "file_hash": item["file_hash"],
+                    "page_count": item["page_count"],
+                }
+                for item in package["source_files"]
+            ],
+        })
 
-    st.subheader("Inspect any check result")
+
+def _render_evidence_tab(
+    package: dict,
+    results: list[dict],
+    result_by_id: dict[str, dict],
+    evidence_by_id: dict[str, dict],
+    evidence_models: dict[str, Evidence],
+    source_by_id: dict[str, dict],
+    content_by_source: dict[str, bytes],
+    run: dict,
+) -> None:
+    st.caption("Select a check to inspect the exact extracted values and their source locations.")
     selected_result_id = st.selectbox(
         "Select a check result",
         [result["result_id"] for result in results],
@@ -417,89 +506,46 @@ def _render_run(
         f"{selected_result['result_id']} · {selected_result['rule_id']} "
         f"v{selected_result['rule_version']} · {selected_result.get('match_status') or 'No match status'}"
     )
-    st.json(selected_result["details"])
-    result_evidence = [
+    with st.expander("Comparison details", expanded=False):
+        st.json(selected_result["details"])
+
+    linked = [
         evidence_by_id[evidence_id]
         for evidence_id in selected_result.get("evidence_ids", [])
         if evidence_id in evidence_by_id
     ]
-    if result_evidence:
-        result_columns = st.columns(max(1, min(len(result_evidence), 3)))
-        for index, evidence_item in enumerate(result_evidence[:3]):
-            source_id = evidence_item["source_file_id"]
-            source = source_by_id.get(source_id, {})
-            with result_columns[index]:
-                if len(result_evidence) == 2:
-                    evidence_label = f"Evidence {('A', 'B')[index]}"
-                else:
-                    evidence_label = f"Evidence {index + 1}"
-                st.markdown(f"**{evidence_label}**")
-                if evidence_item.get("worksheet_name"):
-                    st.write(
-                        f"{source.get('file_name', source_id)} · "
-                        f"{evidence_item['worksheet_name']}!{evidence_item['cell_ref']}"
-                    )
-                else:
-                    st.write(
-                        f"{source.get('file_name', source_id)} · PDF page {evidence_item['page']} · "
-                        f"{evidence_item['locator']}"
-                    )
-                st.write(
-                    f"Raw: `{evidence_item['raw_value']}` → "
-                    f"Normalized: `{evidence_item['normalized_value']} {evidence_item.get('unit') or ''}`"
+    if linked:
+        if len(linked) == 2:
+            st.markdown("#### Evidence A  ↔  Evidence B")
+        elif len(linked) == 3:
+            st.markdown("#### Quantity  ×  Rate  →  Amount")
+        else:
+            st.markdown("#### Cited evidence")
+        evidence_columns = st.columns(min(len(linked), 3))
+        for index, item in enumerate(linked[:3]):
+            label = (
+                f"Evidence {('A', 'B')[index]}"
+                if len(linked) == 2
+                else f"Evidence {index + 1}"
+            )
+            with evidence_columns[index]:
+                _render_evidence_item(
+                    item,
+                    label,
+                    source_by_id,
+                    evidence_models,
+                    content_by_source,
                 )
-                st.caption(
-                    f"{evidence_item['extraction_quality']} · {evidence_item['extraction_method']} · "
-                    f"{evidence_item['quality_reason']}"
-                )
-                if evidence_item.get("snippet_text"):
-                    st.code(evidence_item["snippet_text"], language=None)
-                content = content_by_source.get(source_id)
-                if content and not evidence_item.get("worksheet_name"):
-                    st.image(
-                        render_evidence_crop(
-                            content, evidence_models[evidence_item["evidence_id"]]
-                        ),
-                        caption="Source row crop; red outline marks the cited value cell",
-                        width="stretch",
-                    )
-                elif not evidence_item.get("worksheet_name"):
-                    st.warning("Re-upload this source file to preview its evidence crop.")
-                elif evidence_item.get("formula_text"):
-                    st.caption(f"Source formula: {evidence_item['formula_text']}")
     elif selected_result.get("not_assessed_reason"):
-        st.info(
-            f"No evidence was available for this result. Reason: "
-            f"{selected_result['not_assessed_reason']}"
-        )
+        st.info(f"This check was not assessed: {selected_result['not_assessed_reason']}")
+    else:
+        st.caption("No source evidence was linked to this result.")
 
-    st.subheader("Asset register — extracted source values")
-    st.dataframe(
-        [
-            {
-                "Source": source_by_id.get(item["source_file_id"], {}).get("file_name", ""),
-                "Page / sheet": (
-                    f"{item['worksheet_name']}!{item['cell_ref']}"
-                    if item.get("worksheet_name")
-                    else str(item["page"])
-                ),
-                "Source locator": item["locator"],
-                "Table ID": item.get("table_id"),
-                "Row ID": item.get("row_id"),
-                "Raw value": item["raw_value"],
-                "Normalized": f"{item['normalized_value']} {item.get('unit') or ''}".strip(),
-                "Extraction": item["extraction_method"],
-                "Quality": item["extraction_quality"],
-                "Quality reason": item["quality_reason"],
-            }
-            for item in evidence_records
-        ],
-        width="stretch",
-        hide_index=True,
-    )
+    st.subheader("Search this run's extracted evidence")
     search_query = st.text_input(
         "Search this run's extracted evidence",
         placeholder="Chainage, structure wording, or source locator",
+        label_visibility="collapsed",
     )
     if search_query.strip():
         try:
@@ -530,142 +576,226 @@ def _render_run(
         except Exception as exc:
             st.warning(f"Evidence search is unavailable: {exc}")
 
-    st.subheader(f"Findings requiring officer review ({len(findings)})")
-    if findings:
-        selected_finding_id = st.selectbox(
-            "Select a finding",
-            [finding["finding_id"] for finding in findings],
-            format_func=lambda finding_id: _finding_label(
-                finding_by_id[finding_id],
-                result_by_id[finding_by_id[finding_id]["result_id"]],
-                evidence_by_id,
-            ),
+    with st.expander(f"All extracted evidence · {len(package['evidence'])} records"):
+        st.dataframe(
+            [
+                {
+                    "Source": source_by_id.get(item["source_file_id"], {}).get("file_name", ""),
+                    "Page / sheet": (
+                        f"{item['worksheet_name']}!{item['cell_ref']}"
+                        if item.get("worksheet_name")
+                        else str(item["page"])
+                    ),
+                    "Locator": item["locator"],
+                    "Table": item.get("table_id"),
+                    "Row": item.get("row_id"),
+                    "Raw value": item["raw_value"],
+                    "Normalized": f"{item['normalized_value']} {item.get('unit') or ''}".strip(),
+                    "Method": item["extraction_method"],
+                    "Quality": item["extraction_quality"],
+                    "Quality reason": item["quality_reason"],
+                }
+                for item in package["evidence"]
+            ],
+            width="stretch",
+            hide_index=True,
         )
-        selected_finding = finding_by_id[selected_finding_id]
-        result = result_by_id[selected_finding["result_id"]]
-        linked = [
-            evidence_by_id[evidence_id]
-            for evidence_id in result.get("evidence_ids", [])
-            if evidence_id in evidence_by_id
-        ]
-        evidence_columns = st.columns(max(1, min(len(linked), 3)))
-        for index, evidence_item in enumerate(linked[:3]):
-            source_id = evidence_item["source_file_id"]
-            source = source_by_id.get(source_id, {})
-            column = evidence_columns[index]
-            with column:
-                side = (
-                    f"Evidence {('A', 'B')[index]}"
-                    if len(linked) == 2 and index < 2
-                    else f"Evidence cell {index + 1}"
-                )
-                st.markdown(f"**{side}**")
-                if evidence_item.get("worksheet_name"):
-                    st.write(
-                        f"{source.get('file_name', source_id)} · "
-                        f"worksheet {evidence_item['worksheet_name']} · cell {evidence_item['cell_ref']}"
-                    )
-                else:
-                    st.write(
-                        f"{source.get('file_name', source_id)} · PDF page {evidence_item['page']} · "
-                        f"{evidence_item['locator']}"
-                    )
-                st.write(
-                    f"Raw: `{evidence_item['raw_value']}` → "
-                    f"Normalized: `{evidence_item['normalized_value']} {evidence_item.get('unit') or ''}`"
-                )
-                st.caption(
-                    f"Extraction: {evidence_item['extraction_quality']} — "
-                    f"{evidence_item['quality_reason']}"
-                )
-                if evidence_item.get("snippet_text"):
-                    st.code(evidence_item["snippet_text"], language=None)
-                content = content_by_source.get(source_id)
-                model_evidence = evidence_models[evidence_item["evidence_id"]]
-                if content and not evidence_item.get("worksheet_name"):
-                    st.image(
-                        render_evidence_crop(content, model_evidence),
-                        caption="Source row crop; red outline marks the exact chainage cell",
-                        width="stretch",
-                    )
-                elif evidence_item.get("worksheet_name"):
-                    st.caption(
-                        f"Workbook cell evidence · formula: "
-                        f"{evidence_item.get('formula_text') or 'constant value'}"
-                    )
-                else:
-                    st.warning("Re-upload this source file to preview its evidence crop.")
 
-        st.markdown("**Check details**")
-        st.json(result["details"])
-        st.markdown(
-            f"**Impact:** {selected_finding['impact_type']}  \n"
-            f"**Severity:** {selected_finding['severity']}  \n"
-            f"**Review state:** {selected_finding['review_status']}  \n"
-            f"**Suggested action:** {selected_finding['suggested_action']}"
+
+def _render_evidence_item(
+    item: dict,
+    label: str,
+    source_by_id: dict[str, dict],
+    evidence_models: dict[str, Evidence],
+    content_by_source: dict[str, bytes],
+) -> None:
+    source_id = item["source_file_id"]
+    source = source_by_id.get(source_id, {})
+    with st.container(border=True):
+        st.markdown(f"**{label}**")
+        if item.get("worksheet_name"):
+            location = f"{item['worksheet_name']}!{item['cell_ref']}"
+        else:
+            location = f"PDF page {item['page']} · {item['locator']}"
+        st.write(source.get("file_name", source_id))
+        st.caption(location)
+        st.write(
+            f"Raw value: {item['raw_value']}  ·  Normalized: "
+            f"{item['normalized_value']} {item.get('unit') or ''}".rstrip()
         )
-        if selected_finding.get("match_status") == "CANDIDATE_MATCH":
-            st.warning(
-                "Candidate match: the configured identity fields were not unique. "
-                "Review the recorded supporting clues and confirm identity before resolution."
+        st.caption(
+            f"{item['extraction_quality']} · {item['extraction_method']} · "
+            f"{item['quality_reason']}"
+        )
+        if item.get("snippet_text"):
+            st.code(item["snippet_text"], language=None)
+        content = content_by_source.get(source_id)
+        if content and not item.get("worksheet_name"):
+            try:
+                st.image(
+                    render_evidence_crop(content, evidence_models[item["evidence_id"]]),
+                    caption="Source row crop · cited value outlined",
+                    width="stretch",
+                )
+            except Exception as exc:
+                st.warning(f"Evidence crop could not be rendered: {exc}")
+        elif item.get("worksheet_name"):
+            st.caption(f"Workbook cell · formula: {item.get('formula_text') or 'constant value'}")
+        else:
+            st.warning("Re-upload this PDF to preview the source crop.")
+        st.caption(f"Evidence ID · {item['evidence_id']}")
+
+
+def _render_findings_tab(
+    findings: list[dict],
+    finding_by_id: dict[str, dict],
+    result_by_id: dict[str, dict],
+    evidence_by_id: dict[str, dict],
+    evidence_models: dict[str, Evidence],
+    source_by_id: dict[str, dict],
+    content_by_source: dict[str, bytes],
+    package: dict,
+) -> None:
+    st.caption("Machine-generated observations require officer review. The system does not choose which conflicting source governs.")
+    if not findings:
+        st.success("No findings in this run. Assessed PASS results remain available in Overview and Evidence.")
+        return
+
+    st.subheader(f"Findings for officer review · {len(findings)}")
+    selected_finding_id = st.selectbox(
+        "Select a finding",
+        [finding["finding_id"] for finding in findings],
+        format_func=lambda finding_id: _finding_label(
+            finding_by_id[finding_id],
+            result_by_id[finding_by_id[finding_id]["result_id"]],
+            evidence_by_id,
+        ),
+    )
+    selected_finding = finding_by_id[selected_finding_id]
+    result = result_by_id[selected_finding["result_id"]]
+    st.markdown(
+        f"**{result['summary']}**  \n"
+        f"Impact: {selected_finding['impact_type']}  ·  "
+        f"Severity: {selected_finding['severity']}  ·  "
+        f"Review state: {selected_finding['review_status']}"
+    )
+    st.write(f"Suggested action: {selected_finding['suggested_action']}")
+    if selected_finding.get("match_status") == "CANDIDATE_MATCH":
+        st.warning(
+            "Candidate match. Confirm structure identity before resolving this comparison."
+        )
+
+    linked = [
+        evidence_by_id[evidence_id]
+        for evidence_id in result.get("evidence_ids", [])
+        if evidence_id in evidence_by_id
+    ]
+    if linked:
+        st.markdown("#### Finding evidence")
+        evidence_columns = st.columns(min(len(linked), 3))
+        for index, item in enumerate(linked[:3]):
+            label = (
+                f"Evidence {('A', 'B')[index]}"
+                if len(linked) == 2
+                else f"Evidence {index + 1}"
             )
+            with evidence_columns[index]:
+                _render_evidence_item(
+                    item,
+                    label,
+                    source_by_id,
+                    evidence_models,
+                    content_by_source,
+                )
 
-        with st.form(f"review_{selected_finding['finding_id']}"):
-            decision_choice = st.selectbox(
-                "Reviewer disposition",
-                ["CONFIRMED", "DISMISSED", "ESCALATED"],
-            )
-            reason = st.text_area("Review note (required)", max_chars=500)
-            submitted = st.form_submit_button("Save review decision")
-        if submitted:
-            if not reason.strip():
-                st.error("Enter a short reason before saving the decision.")
-            else:
-                try:
-                    event_id = record_review_decision(
-                        DATABASE_PATH,
-                        selected_finding["finding_id"],
-                        ReviewStatus(decision_choice),
-                        reason,
-                    )
-                    st.session_state["review_message"] = (
-                        f"Decision saved to review history ({event_id})."
-                    )
-                    st.rerun()
-                except Exception as exc:
-                    st.error(f"Decision was not saved: {exc}")
+    with st.expander("Rule and comparison record"):
+        st.json({
+            "rule_id": result["rule_id"],
+            "rule_version": result["rule_version"],
+            "run_id": result["run_id"],
+            "outcome": result["outcome"],
+            "match_status": result.get("match_status"),
+            "match_basis": selected_finding.get("match_basis"),
+            "details": result["details"],
+        })
 
-        history = [
-            event for event in package.get("review_events", [])
-            if event["finding_id"] == selected_finding["finding_id"]
-        ]
-        if history:
-            with st.expander("Review history"):
-                st.dataframe(history, width="stretch", hide_index=True)
-    else:
-        st.success("No findings were generated in this run. Assessed PASS results remain available above.")
+    with st.form(f"review_{selected_finding['finding_id']}"):
+        decision_choice = st.selectbox(
+            "Reviewer disposition",
+            ["CONFIRMED", "DISMISSED", "ESCALATED"],
+        )
+        reason = st.text_area("Review note (required)", max_chars=500)
+        submitted = st.form_submit_button("Save review decision")
+    if submitted:
+        if not reason.strip():
+            st.error("Enter a short reason before saving the decision.")
+        else:
+            try:
+                event_id = record_review_decision(
+                    DATABASE_PATH,
+                    selected_finding["finding_id"],
+                    ReviewStatus(decision_choice),
+                    reason,
+                )
+                st.session_state["review_message"] = (
+                    f"Decision saved to review history ({event_id})."
+                )
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Decision was not saved: {exc}")
 
-    st.subheader("Portable Review Package")
+    history = [
+        event for event in package.get("review_events", [])
+        if event["finding_id"] == selected_finding["finding_id"]
+    ]
+    if history:
+        with st.expander("Review history"):
+            st.dataframe(history, width="stretch", hide_index=True)
+
+
+def _render_package_tab(
+    package: dict,
+    manifest_by_hash: set[str],
+) -> None:
     st.caption(
         "Self-contained, versioned output for review. It is not an NHAI system integration or ingestion contract."
     )
+    st.subheader("Files in this run")
+    st.dataframe(
+        [
+            {
+                "File": source["file_name"],
+                "SHA-256": source["file_hash"],
+                "Pages": source["page_count"],
+                "Current manifest": "MATCH" if source["file_hash"] in manifest_by_hash else "DIFFERENT VERSION",
+            }
+            for source in package["source_files"]
+        ],
+        width="stretch",
+        hide_index=True,
+    )
+    st.subheader("Portable Review Package")
+    st.caption(
+        f"Schema {package['schema_version']} · run {package['run']['run_id']} · "
+        f"{len(package['check_results'])} check results · {len(package['evidence'])} evidence records"
+    )
     json_bytes = (json.dumps(package, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    json_col, pdf_col = st.columns(2)
-    with json_col:
+    json_column, pdf_column = st.columns(2)
+    with json_column:
         st.download_button(
             "Download JSON package",
             data=json_bytes,
-            file_name=f"dpr-trace-{run['run_id']}.json",
+            file_name=f"dpr-trace-{package['run']['run_id']}.json",
             mime="application/json",
             width="stretch",
         )
-    with pdf_col:
+    with pdf_column:
         try:
             pdf_bytes = render_review_pdf(package)
             st.download_button(
                 "Download review PDF",
                 data=pdf_bytes,
-                file_name=f"dpr-trace-{run['run_id']}.pdf",
+                file_name=f"dpr-trace-{package['run']['run_id']}.pdf",
                 mime="application/pdf",
                 width="stretch",
             )
