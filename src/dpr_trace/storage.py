@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS review_event (
 CREATE INDEX IF NOT EXISTS idx_evidence_source_page ON evidence(source_file_id, page);
 CREATE INDEX IF NOT EXISTS idx_evidence_normalized ON evidence(normalized_value);
 CREATE INDEX IF NOT EXISTS idx_finding_rule_status ON finding(review_status, finding_id);
+CREATE INDEX IF NOT EXISTS idx_check_run_timestamp ON check_run(timestamp DESC);
 
 CREATE TRIGGER IF NOT EXISTS review_event_no_update
 BEFORE UPDATE ON review_event
@@ -414,3 +415,24 @@ def load_review_package(path: str | Path, run_id: str) -> dict[str, Any]:
         evidence=evidence,
         review_events=review_events,
     )
+
+
+def list_recent_runs(path: str | Path, limit: int = 10) -> list[dict[str, Any]]:
+    """List local run metadata for a returning reviewer without loading source files."""
+    database_path = Path(path)
+    if not database_path.exists():
+        return []
+    initialize_database(database_path)
+    safe_limit = max(1, min(int(limit), 100))
+    with transaction(database_path) as connection:
+        rows = connection.execute(
+            """SELECT r.run_id, r.timestamp, r.project_reference, r.rule_pack_version,
+                      r.severity_policy_version, COUNT(x.result_id) AS result_count
+               FROM check_run r
+               LEFT JOIN check_run_result x ON x.run_id = r.run_id
+               GROUP BY r.run_id
+               ORDER BY r.timestamp DESC
+               LIMIT ?""",
+            (safe_limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]

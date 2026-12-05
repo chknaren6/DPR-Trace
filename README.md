@@ -10,6 +10,8 @@ The first validation slice now includes a source-specific adapter for the suppli
 
 Validation runs, evidence, findings and officer review events are persisted in a local SQLite ledger. Review events are append-only. The Streamlit workbench shows coverage, extracted rows, side-by-side cited crops and a review form; it exports a portable JSON package and human-readable PDF. The adapter is deliberately scoped to the supplied sample layout; it is not a general-purpose DPR parser.
 
+Recent run records can be reopened from the local ledger. PDF bytes are not stored; the reviewer uploads the same source versions again to view crops, and matching is checked by SHA-256.
+
 The run records the checks it did not perform: BOQ arithmetic (no BOQ workbook in the selected run), completeness (no source-defined checklist loaded), and code compliance (no exact clause text and version loaded; verdict abstained). These appear as `NOT_ASSESSED` coverage results, not findings.
 
 Severity is separate from impact type and is tied to `severity-policy-v1.0`. Chainage conflicts remain `PENDING_OFFICER_ASSESSMENT`; this prototype does not infer approval impact from a distance threshold.

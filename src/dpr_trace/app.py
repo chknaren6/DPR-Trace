@@ -11,6 +11,7 @@ from dpr_trace.export import render_review_pdf
 from dpr_trace.extractors.pdf import inspect_pdf, render_evidence_crop
 from dpr_trace.models import Evidence, ReviewStatus
 from dpr_trace.storage import (
+    list_recent_runs,
     load_review_package,
     record_review_decision,
     save_validation_bundle,
@@ -33,12 +34,28 @@ def main() -> None:
         "This adapter covers the Main Report flyover/LVUP tables and Schedule B §§2.9.3/2.9.8 only."
     )
 
+    recent_runs = list_recent_runs(DATABASE_PATH)
+    if recent_runs:
+        selected_run_id = st.sidebar.selectbox(
+            "Recent local runs",
+            [run["run_id"] for run in recent_runs],
+            format_func=lambda run_id: _run_label(run_id, recent_runs),
+        )
+        st.session_state["active_run_id"] = selected_run_id
+
     uploads = st.file_uploader(
         "Upload the sample Main Report and Schedule B PDFs",
         type=["pdf"],
         accept_multiple_files=True,
     )
     if len(uploads) < 2:
+        run_id = st.session_state.get("active_run_id")
+        if run_id:
+            try:
+                _render_run(load_review_package(DATABASE_PATH, run_id), {})
+            except Exception as exc:
+                st.error(f"Could not load the saved run: {exc}")
+            return
         st.markdown(
             "#### Validation scope\n"
             "R-CH-01 compares the selected report tables with Schedule B. Chainage is the tested field and is excluded from structure identity."
@@ -79,6 +96,9 @@ def main() -> None:
 
     report_source = source_records[report_index]
     schedule_source = source_records[schedule_index]
+    if report_source.source_file_id == schedule_source.source_file_id:
+        st.error("The selected files have the same SHA-256 hash. Choose the distinct Main Report and Schedule B sources.")
+        return
     project_reference = st.text_input("Project reference (optional)")
 
     with st.expander("Scope and rule notes", expanded=False):
@@ -382,6 +402,12 @@ def _finding_label(finding: dict, result: dict, evidence_by_id: dict) -> str:
         f"{finding['finding_id']} · {comparison} · "
         f"{finding.get('match_status', 'MATCH')} · {finding['review_status']}"
     )
+
+
+def _run_label(run_id: str, recent_runs: list[dict]) -> str:
+    run = next(item for item in recent_runs if item["run_id"] == run_id)
+    project = run.get("project_reference") or "No project ref"
+    return f"{run['timestamp']} · {project} · {run['result_count']} results"
 
 
 if __name__ == "__main__":
