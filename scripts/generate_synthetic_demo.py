@@ -30,8 +30,13 @@ def generate_synthetic_demo(output_dir: Path) -> dict[str, Path]:
     input_dir = output_dir / "input"
     data_dir = output_dir / "data"
     rules_dir = output_dir / "config" / "rules"
-    for directory in (input_dir, data_dir, rules_dir):
+    streamlit_dir = output_dir / ".streamlit"
+    for directory in (input_dir, data_dir, rules_dir, streamlit_dir):
         directory.mkdir(parents=True, exist_ok=True)
+    (streamlit_dir / "config.toml").write_text(
+        (REPOSITORY_ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
     marker.write_text(
         "Generated synthetic validation data only. Contains no NHAI sample material.\n",
         encoding="utf-8",

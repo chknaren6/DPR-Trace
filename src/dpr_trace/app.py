@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
 from dpr_trace.configuration import (
@@ -56,7 +57,8 @@ def main() -> None:
     project_reference = str(scope_manifest.get("project_reference") or "")
     if project_reference.startswith("SYNTHETIC-"):
         st.warning(
-            "Synthetic demo data. These generated documents and results do not represent an NHAI project."
+            "Synthetic demo project: upload the generated files from synthetic_demo/input. "
+            "Other files do not match this demo manifest and are rejected; these results do not represent an NHAI project."
         )
 
     recent_runs = list_recent_runs(DATABASE_PATH)
@@ -89,32 +91,13 @@ def main() -> None:
                 key="boq_upload",
             )
     required_roles = list(scope_manifest["source_ids_by_role"])
-    if len(uploads) < len(required_roles):
-        run_id = st.session_state.get("active_run_id")
-        if run_id:
-            try:
-                _render_run(
-                    load_review_package(DATABASE_PATH, run_id), {}, source_manifest
-                )
-            except Exception as exc:
-                st.error(f"Could not load the saved run: {exc}")
-            return
-        with st.container(border=True):
-            st.subheader("2 · Validate the configured scope")
-            st.write(
-                f"Add {len(required_roles)} configured PDF source files to enable validation. "
-                f"The rule compares {rule_config['tested_field']} after matching on "
-                f"{', '.join(rule_config['identity_fields'])}."
-            )
-            st.caption("The tested value is excluded from structure identity.")
-        return
-
     expected_by_hash = {
         item["sha256"]: item for item in source_manifest.get("sources", [])
     }
     source_inputs: dict[str, tuple[SourceFile, bytes]] = {}
     content_by_source: dict[str, bytes] = {}
-    rejected_files = []
+    rejected_files: list[str] = []
+    upload_audit: list[dict] = []
     for upload in uploads:
         content = upload.getvalue()
         try:
@@ -125,13 +108,31 @@ def main() -> None:
         expected = expected_by_hash.get(source.file_hash)
         if expected is None:
             rejected_files.append(upload.name)
+            upload_audit.append({
+                "Uploaded file": upload.name,
+                "SHA-256 prefix": source.file_hash[:12],
+                "Manifest role": "No exact hash match",
+                "Status": "Rejected · outside configured source set",
+            })
             continue
         role = str(expected["role"])
         if role not in required_roles or role in source_inputs:
             rejected_files.append(upload.name)
+            upload_audit.append({
+                "Uploaded file": upload.name,
+                "SHA-256 prefix": source.file_hash[:12],
+                "Manifest role": role,
+                "Status": "Rejected · duplicate or unused role",
+            })
             continue
         source_inputs[role] = (source, content)
         content_by_source[source.source_file_id] = content
+        upload_audit.append({
+            "Uploaded file": upload.name,
+            "SHA-256 prefix": source.file_hash[:12],
+            "Manifest role": role,
+            "Status": "Verified",
+        })
 
     boq_input: tuple[SourceFile, bytes] | None = None
     if boq_upload is not None:
@@ -163,12 +164,23 @@ def main() -> None:
     for role, source_id in scope_manifest["source_ids_by_role"].items():
         expected = sources_by_id[source_id]
         actual = source_inputs.get(role, (None, None))[0]
+        uploaded_same_name = any(
+            row["Uploaded file"] == expected["file_name"]
+            and row["Status"] != "Verified"
+            for row in upload_audit
+        )
         manifest_rows.append({
             "Role": role,
             "Configured file": expected["file_name"],
-            "Expected SHA-256": expected["sha256"],
-            "Live SHA-256": actual.file_hash if actual else "Not uploaded",
-            "Hash verified": actual is not None and actual.file_hash == expected["sha256"],
+            "Expected hash": expected["sha256"][:12] + "…",
+            "Uploaded file": actual.file_name if actual else (
+                expected["file_name"] + " · hash mismatch" if uploaded_same_name
+                else "No exact manifest match"
+            ),
+            "Live hash": actual.file_hash[:12] + "…" if actual else "—",
+            "Status": "Verified" if actual else (
+                "Hash mismatch" if uploaded_same_name else "Missing / rejected"
+            ),
             "Pages": actual.page_count if actual else expected["page_count"],
         })
     if scope_manifest.get("boq_check"):
@@ -178,34 +190,88 @@ def main() -> None:
         ), None)
         if expected_boq:
             live_boq_hash = (
-                boq_input[0].file_hash if boq_input else "Not uploaded (optional check)"
+                boq_input[0].file_hash[:12] + "…" if boq_input else "—"
             )
             manifest_rows.append({
                 "Role": "optional BOQ worksheet",
                 "Configured file": expected_boq["file_name"],
-                "Expected SHA-256": expected_boq["sha256"],
-                "Live SHA-256": live_boq_hash,
-                "Hash verified": bool(boq_input and live_boq_hash == expected_boq["sha256"]),
+                "Expected hash": expected_boq["sha256"][:12] + "…",
+                "Uploaded file": boq_upload.name if boq_upload else "Not uploaded · optional",
+                "Live hash": live_boq_hash,
+                "Status": "Verified" if boq_input else "Not checked · optional",
                 "Pages": 0,
             })
     st.subheader("2 · Verify sources and run checks")
     st.subheader("Source verification")
     st.dataframe(manifest_rows, width="stretch", hide_index=True)
+    with st.expander("Full SHA-256 provenance", expanded=False):
+        full_hash_rows = []
+        for role, source_id in scope_manifest["source_ids_by_role"].items():
+            expected = sources_by_id[source_id]
+            actual = source_inputs.get(role, (None, None))[0]
+            full_hash_rows.append({
+                "Role": role,
+                "Expected SHA-256": expected["sha256"],
+                "Observed SHA-256": actual.file_hash if actual else None,
+            })
+        st.dataframe(full_hash_rows, width="stretch", hide_index=True)
+    if upload_audit:
+        with st.expander(f"Uploaded-file audit · {len(upload_audit)} files", expanded=bool(rejected_files)):
+            st.dataframe(upload_audit, width="stretch", hide_index=True)
     if rejected_files:
         st.warning(
-            "Ignored file(s) not uniquely matched to the manifest: "
+            "These files were rejected from this run because their hashes do not match the active manifest: "
             + ", ".join(rejected_files)
         )
+
+    if not uploads and boq_upload is None:
+        with st.container(border=True):
+            st.subheader("Validation is ready")
+            st.write(
+                f"Add {len(required_roles)} configured PDF source files to enable a new run. "
+                f"The rule compares {rule_config['tested_field']} after matching on "
+                f"{', '.join(rule_config['identity_fields'])}."
+            )
+            st.caption("The tested value is excluded from structure identity.")
+        run_id = st.session_state.get("active_run_id")
+        if run_id:
+            try:
+                saved_package = load_review_package(DATABASE_PATH, run_id)
+                allowed_hashes = {
+                    item["sha256"]
+                    for item in source_manifest.get("sources", [])
+                    + source_manifest.get("inventory", [])
+                }
+                saved_hashes = {
+                    item["file_hash"] for item in saved_package["source_files"]
+                }
+                expected_hashes = {
+                    sources_by_id[source_id]["sha256"]
+                    for source_id in scope_manifest["source_ids_by_role"].values()
+                }
+                same_scope = (
+                    expected_hashes.issubset(saved_hashes)
+                    and saved_hashes.issubset(allowed_hashes)
+                    and saved_package["run"]["rule_pack_version"]
+                    == scope_manifest.get("rule_pack_version")
+                )
+                if same_scope:
+                    _render_run(saved_package, {}, source_manifest)
+                else:
+                    st.info(
+                        "The selected saved run uses a different source version or rule pack. "
+                        "It is hidden from this scope to avoid a misleading comparison."
+                    )
+            except Exception as exc:
+                st.error(f"Could not load the saved run: {exc}")
+        return
 
     missing_roles = [role for role in required_roles if role not in source_inputs]
     if missing_roles:
         st.error(
-            "Run blocked: required source file hash is missing or does not match the manifest for role(s): "
+            "Run blocked. No checks were run. Add the exact manifest-listed source file(s) for role(s): "
             + ", ".join(missing_roles)
         )
-        run_id = st.session_state.get("active_run_id")
-        if run_id:
-            _render_run(load_review_package(DATABASE_PATH, run_id), {}, source_manifest)
         return
 
     project_reference = st.text_input(
@@ -289,6 +355,7 @@ def _apply_workbench_theme() -> None:
             padding-bottom: 48px;
         }
         h1, h2, h3 { color: var(--dpr-ink); letter-spacing: -0.015em; }
+        ::selection { background: #d5e8dc; color: #173b2c; }
         h1 { font-weight: 600; }
         [data-testid="stMetric"] {
             background: var(--dpr-surface);
@@ -317,6 +384,12 @@ def _apply_workbench_theme() -> None:
             border-color: var(--dpr-accent-hover);
         }
         [data-testid="stTabs"] button[role="tab"] { padding: 8px 16px; }
+        [data-testid="stFileUploaderDropzone"] {
+            background: #ffffff;
+            border: 1px dashed #c7d3cb;
+            border-radius: 10px;
+        }
+        [data-testid="stAlert"] { border-radius: 10px; }
         [data-testid="stDataFrame"] {
             border: 1px solid var(--dpr-line);
             border-radius: 10px;
@@ -388,7 +461,7 @@ def _render_run(
         counts[result["outcome"]] = counts.get(result["outcome"], 0) + 1
 
     overview_tab, evidence_tab, review_tab, package_tab = st.tabs(
-        ["Overview", "Evidence", "Officer review", "Export package"]
+        ["Overview", "Explore evidence", "Officer review", "Export package"]
     )
     with overview_tab:
         _render_overview(package, results, counts)
@@ -429,25 +502,37 @@ def _render_overview(package: dict, results: list[dict], counts: dict[str, int])
     coverage_by_rule: dict[str, list[dict]] = {}
     for result in results:
         coverage_by_rule.setdefault(result["check_id"], []).append(result)
-    st.subheader("Check coverage")
-    st.dataframe(
-        [
-            {
-                "Check": rule_id,
-                "Pass": sum(item["outcome"] == "PASS" for item in group),
-                "Finding": sum(item["outcome"] == "FINDING" for item in group),
-                "Not assessed": sum(item["outcome"] == "NOT_ASSESSED" for item in group),
-                "Coverage note": "; ".join(sorted({
-                    item.get("not_assessed_reason") or item.get("verdict_status")
-                    for item in group
-                    if item.get("not_assessed_reason") or item.get("verdict_status")
-                })) or "Assessed",
-            }
-            for rule_id, group in sorted(coverage_by_rule.items())
-        ],
-        width="stretch",
-        hide_index=True,
-    )
+    coverage_rows = [
+        {
+            "Check": rule_id,
+            "Pass": sum(item["outcome"] == "PASS" for item in group),
+            "Finding": sum(item["outcome"] == "FINDING" for item in group),
+            "Not assessed": sum(item["outcome"] == "NOT_ASSESSED" for item in group),
+            "Coverage note": "; ".join(sorted({
+                item.get("not_assessed_reason") or item.get("verdict_status")
+                for item in group
+                if item.get("not_assessed_reason") or item.get("verdict_status")
+            })) or "Assessed",
+        }
+        for rule_id, group in sorted(coverage_by_rule.items())
+    ]
+    coverage_frame = pd.DataFrame(coverage_rows)
+    coverage_table, coverage_chart = st.columns([1.05, 0.95], gap="large")
+    with coverage_table:
+        st.subheader("Check coverage")
+        st.dataframe(coverage_frame, width="stretch", hide_index=True)
+    with coverage_chart:
+        st.subheader("Results by check")
+        st.bar_chart(
+            coverage_frame.set_index("Check")[
+                ["Pass", "Finding", "Not assessed"]
+            ],
+            color=["#27825b", "#b65e35", "#89948e"],
+            stack=True,
+            height=280,
+            width="stretch",
+            alt="Stacked count of pass, finding and not assessed results for each check",
+        )
     st.subheader("Results")
     st.dataframe(
         [
@@ -493,7 +578,46 @@ def _render_evidence_tab(
     content_by_source: dict[str, bytes],
     run: dict,
 ) -> None:
-    st.caption("Select a check to inspect the exact extracted values and their source locations.")
+    st.caption("Explore the route profile, filter source evidence, then open a check to inspect its citations.")
+
+    chainage_evidence_ids = {
+        evidence_id
+        for result in results
+        if result["check_id"] == "R-CH-01"
+        and result["outcome"] in {"PASS", "FINDING"}
+        for evidence_id in result.get("evidence_ids", [])
+    }
+    profile_rows = []
+    for evidence_id in chainage_evidence_ids:
+        item = evidence_by_id.get(evidence_id)
+        if not item or item.get("normalized_value") is None or not item.get("row_id"):
+            continue
+        try:
+            chainage_m = int(item["normalized_value"])
+            sequence = int(item["row_id"])
+        except (TypeError, ValueError):
+            continue
+        source_name = source_by_id.get(item["source_file_id"], {}).get("file_name", "Source")
+        profile_rows.append({
+            "Sequence": sequence,
+            "Chainage (m)": chainage_m,
+            "Source table": f"{Path(source_name).stem} · {item.get('table_id') or 'Table'}",
+        })
+    if profile_rows:
+        st.subheader("Chainage profile")
+        st.caption(
+            "Each dot is a cited value positioned by source-row sequence. This view helps spot divergence; it does not confirm structure identity."
+        )
+        st.scatter_chart(
+            pd.DataFrame(profile_rows),
+            x="Sequence",
+            y="Chainage (m)",
+            color="Source table",
+            height=280,
+            width="stretch",
+            alt="Cited chainage values by source table and row sequence",
+        )
+
     selected_result_id = st.selectbox(
         "Select a check result",
         [result["result_id"] for result in results],
@@ -541,6 +665,34 @@ def _render_evidence_tab(
     else:
         st.caption("No source evidence was linked to this result.")
 
+    st.subheader("Evidence register")
+    all_evidence = package["evidence"]
+    source_names = sorted({
+        source_by_id.get(item["source_file_id"], {}).get("file_name", "")
+        for item in all_evidence
+    } - {""})
+    quality_values = ["HIGH", "MEDIUM", "LOW"]
+    source_filter, quality_filter = st.columns(2)
+    with source_filter:
+        selected_sources = st.multiselect(
+            "Filter by source file",
+            source_names,
+            default=source_names,
+            key=f"source_filter_{run['run_id']}",
+        )
+    with quality_filter:
+        selected_quality = st.multiselect(
+            "Filter by extraction quality",
+            quality_values,
+            default=quality_values,
+            key=f"quality_filter_{run['run_id']}",
+        )
+    filtered_evidence = [
+        item for item in all_evidence
+        if source_by_id.get(item["source_file_id"], {}).get("file_name") in selected_sources
+        and item["extraction_quality"] in selected_quality
+    ]
+    st.caption(f"Showing {len(filtered_evidence)} of {len(all_evidence)} evidence records")
     st.subheader("Search this run's extracted evidence")
     search_query = st.text_input(
         "Search this run's extracted evidence",
@@ -576,7 +728,7 @@ def _render_evidence_tab(
         except Exception as exc:
             st.warning(f"Evidence search is unavailable: {exc}")
 
-    with st.expander(f"All extracted evidence · {len(package['evidence'])} records"):
+    with st.expander(f"Filtered evidence details · {len(filtered_evidence)} records"):
         st.dataframe(
             [
                 {
@@ -595,7 +747,7 @@ def _render_evidence_tab(
                     "Quality": item["extraction_quality"],
                     "Quality reason": item["quality_reason"],
                 }
-                for item in package["evidence"]
+                for item in filtered_evidence
             ],
             width="stretch",
             hide_index=True,

@@ -61,7 +61,9 @@ cd synthetic_demo
 streamlit run ../src/dpr_trace/app.py
 ```
 
-The app labels this project as synthetic. It demonstrates a confirmed chainage `PASS`, two sequence-based candidate matches (one with a chainage conflict), a BOQ arithmetic `PASS` and `FINDING`, plus two `NOT_ASSESSED` coverage checks. These are generated workflow examples, not NHAI findings. `synthetic_demo/` is excluded from Git.
+The app labels this project as synthetic and accepts only exact manifest-hash matches. The upload audit shows the uploaded filename, hash prefix, detected role and verification status; rejected files cannot be mixed into a run or leave a stale run visible as if it used those files. The Overview adds a result-count chart by check, while Explore evidence adds a chainage profile and filters for source and extraction quality. Neither visualization establishes identity or decides pass/fail.
+
+The generated project demonstrates a confirmed chainage `PASS`, two sequence-based candidate matches (one with a chainage conflict), a BOQ arithmetic `PASS` and `FINDING`, plus two `NOT_ASSESSED` coverage checks. These are generated workflow examples, not NHAI findings. `synthetic_demo/` is excluded from Git.
 
 The generator, CLI, UI review decision and export flow are exercised together by a synthetic-only integration test:
 

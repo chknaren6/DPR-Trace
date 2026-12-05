@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 
+import fitz
 from streamlit.testing.v1 import AppTest
 
 
@@ -100,7 +101,7 @@ class SyntheticDemoTest(unittest.TestCase):
                     default_timeout=30,
                 ).run()
                 self.assertFalse(app.exception)
-                self.assertTrue(any("Synthetic demo data" in item.value for item in app.warning))
+                self.assertTrue(any("Synthetic demo project" in item.value for item in app.warning))
                 pdfs = [input_dir / source["file_name"] for source in manifest["sources"]]
                 app.file_uploader[0].set_value([
                     (path.name, path.read_bytes(), "application/pdf") for path in pdfs
@@ -117,7 +118,7 @@ class SyntheticDemoTest(unittest.TestCase):
                 self.assertFalse(app.exception)
                 self.assertEqual(
                     [tab.label for tab in app.tabs],
-                    ["Overview", "Evidence", "Officer review", "Export package"],
+                    ["Overview", "Explore evidence", "Officer review", "Export package"],
                 )
                 self.assertEqual(
                     {item.label: item.value for item in app.metric},
@@ -154,6 +155,27 @@ class SyntheticDemoTest(unittest.TestCase):
                     "CONFIRMED",
                     "CONFIRMED",
                     "Synthetic workflow check; officer resolution required.",
+                ))
+
+                foreign_pdf = fitz.open()
+                foreign_page = foreign_pdf.new_page()
+                foreign_page.insert_text((50, 50), "Unlisted synthetic file")
+                foreign_content = foreign_pdf.tobytes()
+                foreign_pdf.close()
+                app.file_uploader[0].set_value([
+                    ("unlisted-a.pdf", foreign_content, "application/pdf"),
+                    ("unlisted-b.pdf", foreign_content + b" ", "application/pdf"),
+                ]).run()
+                self.assertFalse(app.exception)
+                self.assertTrue(any(
+                    "Run blocked. No checks were run." in item.value for item in app.error
+                ))
+                self.assertTrue(any(
+                    "unlisted-a.pdf" in item.value and "active manifest" in item.value
+                    for item in app.warning
+                ))
+                self.assertFalse(any(
+                    item.value == "3 · Review this run" for item in app.subheader
                 ))
             finally:
                 os.chdir(old_cwd)
