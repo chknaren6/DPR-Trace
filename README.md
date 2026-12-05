@@ -51,6 +51,24 @@ python scripts/validate_run.py \
 
 The Streamlit app verifies hashes before a run too. The `sample_data/private/` directory, local database, generated review packages and private sample golden set are excluded from Git.
 
+## Synthetic demo and UI smoke test
+
+Generate a public-safe demo project containing two one-page synthetic PDFs, a small workbook, and matching source/rule configuration:
+
+```bash
+python scripts/generate_synthetic_demo.py
+cd synthetic_demo
+streamlit run ../src/dpr_trace/app.py
+```
+
+The app labels this project as synthetic. It demonstrates a confirmed chainage `PASS`, two sequence-based candidate matches (one with a chainage conflict), a BOQ arithmetic `PASS` and `FINDING`, plus two `NOT_ASSESSED` coverage checks. These are generated workflow examples, not NHAI findings. `synthetic_demo/` is excluded from Git.
+
+The generator, CLI, UI review decision and export flow are exercised together by a synthetic-only integration test:
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -p 'test_synthetic_demo.py' -v
+```
+
 ## Local Docker run
 
 ```bash

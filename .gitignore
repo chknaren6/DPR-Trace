@@ -19,6 +19,7 @@ build/
 # Hackathon sample data and generated review material
 /NH753B Sagbara Netrang-*.zip
 /sample_data/
+/synthetic_demo/
 /data/raw/
 /data/processed/
 /runs/
