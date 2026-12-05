@@ -37,6 +37,7 @@ SPAN_RULE_PACK_PATH = Path("config/rules/r-st-01.yaml")
 COVERAGE_RULE_PACK_PATH = Path("config/rules/r-cov-01.yaml")
 PRESENCE_RULE_PACK_PATH = Path("config/rules/r-pr-01.yaml")
 COUNT_RULE_PACK_PATH = Path("config/rules/r-cnt-01.yaml")
+BOQ_INTEGRITY_RULE_PACK_PATH = Path("config/rules/r-boq-02.yaml")
 
 
 def main() -> None:
@@ -332,6 +333,9 @@ def main() -> None:
                 project_reference=project_reference.strip() or None,
                 boq_input=boq_input,
                 boq_rule_config=boq_rule_config,
+                boq_integrity_rule_config=(
+                    load_boq_rule(BOQ_INTEGRITY_RULE_PACK_PATH) if boq_input else None
+                ),
                 span_rule_config=span_rule_config,
                 coverage_rule_config=coverage_rule_config,
                 presence_rule_config=presence_rule_config,

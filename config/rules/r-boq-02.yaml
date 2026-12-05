@@ -1,0 +1,12 @@
+rule_id: R-BOQ-02
+version: 1.0.0
+severity_policy_version: severity-policy-prototype-v2.0
+stated_total_labels:
+  - "total rs."
+  - "total"
+  - "grand total"
+note: >-
+  Item rows sharing (description, quantity, rate) are reported as duplicate
+  signatures for officer review. The first row whose label matches a stated
+  total label and contains exactly one numeric cell is treated as the stated
+  grand total and recalculated from the extracted item amounts.

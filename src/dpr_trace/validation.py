@@ -29,6 +29,7 @@ from dpr_trace.provenance import sha256_bytes
 from dpr_trace.matching import pair_rows
 from dpr_trace.rules.coverage import assess_table_coverage
 from dpr_trace.rules.declared_counts import assess_declared_count_group
+from dpr_trace.rules.boq_integrity import assess_boq_integrity
 from dpr_trace.rules.structure import compare_span
 from dpr_trace.rules.severity_policy import (
     SEVERITY_POLICY_VERSION,
@@ -60,6 +61,7 @@ def run_configured_validation(
     project_reference: str | None = None,
     boq_input: tuple[SourceFile, bytes] | None = None,
     boq_rule_config: dict[str, Any] | None = None,
+    boq_integrity_rule_config: dict[str, Any] | None = None,
     span_rule_config: dict[str, Any] | None = None,
     coverage_rule_config: dict[str, Any] | None = None,
     presence_rule_config: dict[str, Any] | None = None,
@@ -380,6 +382,17 @@ def run_configured_validation(
                     "warnings": list(boq_extraction.warnings),
                 },
             ))
+        if boq_integrity_rule_config is not None:
+            integrity = assess_boq_integrity(
+                run,
+                boq_extraction,
+                boq_source,
+                source_content_by_id[boq_source.source_file_id],
+                boq_integrity_rule_config,
+            )
+            evidence_by_id.update({item.evidence_id: item for item in integrity.evidence})
+            results.extend(integrity.results)
+            findings.extend(integrity.findings)
 
     for coverage_spec in scope_manifest.get("coverage_only_checks", []):
         if boq_source is not None and coverage_spec.get("check_id") == "R-BOQ-01":

@@ -51,6 +51,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--boq-rule", type=Path, default=REPOSITORY_ROOT / "config/rules/r-boq-01.yaml",
     )
     parser.add_argument(
+        "--boq-integrity-rule", type=Path,
+        default=REPOSITORY_ROOT / "config/rules/r-boq-02.yaml",
+    )
+    parser.add_argument(
         "--span-rule", type=Path, default=REPOSITORY_ROOT / "config/rules/r-st-01.yaml",
     )
     parser.add_argument(
@@ -106,7 +110,10 @@ def run_from_args(args: argparse.Namespace) -> tuple[str, Path, Path, dict[str, 
         boq_rule = load_boq_rule(args.boq_rule)
         validate_boq_rule(boq_rule, scope_manifest)
         boq_input = (boq_source, content)
+        boq_integrity_rule = load_yaml(args.boq_integrity_rule)
 
+    if boq_input is None:
+        boq_integrity_rule = None
     span_rule = load_yaml(args.span_rule) if any(
         item.get("span_check") for item in scope_manifest.get("comparisons", [])
     ) else None
@@ -128,6 +135,7 @@ def run_from_args(args: argparse.Namespace) -> tuple[str, Path, Path, dict[str, 
         project_reference=args.project_reference,
         boq_input=boq_input,
         boq_rule_config=boq_rule,
+        boq_integrity_rule_config=boq_integrity_rule,
         span_rule_config=span_rule,
         coverage_rule_config=coverage_rule,
         presence_rule_config=presence_rule,
