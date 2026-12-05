@@ -293,7 +293,7 @@ def record_review_decision(
     finding_id: str,
     decision: ReviewStatus,
     reason: str,
-    actor_label: str = "NHAI reviewer",
+    actor_label: str = "Prototype demo reviewer",
 ) -> str:
     """Append a review event and update the finding's current state atomically."""
     allowed = {ReviewStatus.CONFIRMED, ReviewStatus.DISMISSED, ReviewStatus.ESCALATED}

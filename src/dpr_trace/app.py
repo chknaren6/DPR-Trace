@@ -333,7 +333,7 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
 
         with st.form(f"review_{selected_finding['finding_id']}"):
             decision_choice = st.selectbox(
-                "Officer decision",
+                "Reviewer disposition",
                 ["CONFIRMED", "DISMISSED", "ESCALATED"],
             )
             reason = st.text_area("Review note (required)", max_chars=500)
