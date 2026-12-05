@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -30,16 +31,17 @@ from dpr_trace.storage import (
 from dpr_trace.validation import run_configured_validation
 
 
-DATABASE_PATH = Path(".dpr_trace") / "dpr_trace.sqlite"
-SOURCE_MANIFEST_PATH = Path("data/manifest.json")
-SCOPE_MANIFEST_PATH = Path("config/scope_manifest.yaml")
-RULE_PACK_PATH = Path("config/rules/r-ch-01.yaml")
-BOQ_RULE_PACK_PATH = Path("config/rules/r-boq-01.yaml")
-SPAN_RULE_PACK_PATH = Path("config/rules/r-st-01.yaml")
-COVERAGE_RULE_PACK_PATH = Path("config/rules/r-cov-01.yaml")
-PRESENCE_RULE_PACK_PATH = Path("config/rules/r-pr-01.yaml")
-COUNT_RULE_PACK_PATH = Path("config/rules/r-cnt-01.yaml")
-BOQ_INTEGRITY_RULE_PACK_PATH = Path("config/rules/r-boq-02.yaml")
+PROJECT_DIR = Path(os.environ.get("DPR_TRACE_PROJECT", ".")).resolve()
+DATABASE_PATH = PROJECT_DIR / ".dpr_trace" / "dpr_trace.sqlite"
+SOURCE_MANIFEST_PATH = PROJECT_DIR / "data/manifest.json"
+SCOPE_MANIFEST_PATH = PROJECT_DIR / "config/scope_manifest.yaml"
+RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-ch-01.yaml"
+BOQ_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-boq-01.yaml"
+SPAN_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-st-01.yaml"
+COVERAGE_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-cov-01.yaml"
+PRESENCE_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-pr-01.yaml"
+COUNT_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-cnt-01.yaml"
+BOQ_INTEGRITY_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-boq-02.yaml"
 
 
 def main() -> None:
@@ -79,8 +81,15 @@ def main() -> None:
     project_reference = str(scope_manifest.get("project_reference") or "")
     if project_reference.startswith("SYNTHETIC-"):
         st.warning(
-            "Synthetic demo project: upload the generated files from synthetic_demo/input. "
-            "Other files do not match this demo manifest and are rejected; these results do not represent an NHAI project."
+            f"Synthetic demo project (SYNTHETIC MODE — {PROJECT_DIR}): upload the generated "
+            "files from synthetic_demo/input. Other files do not match this demo manifest and are "
+            "rejected; these results do not represent an NHAI project."
+        )
+    else:
+        st.info(
+            f"Project: {project_reference or 'configured sample'} · "
+            f"project dir {PROJECT_DIR} "
+            "(set DPR_TRACE_PROJECT to run a different project)"
         )
 
     recent_runs = list_recent_runs(DATABASE_PATH)

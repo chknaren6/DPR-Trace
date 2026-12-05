@@ -26,7 +26,6 @@ from dpr_trace.models import (
     SourceFile,
 )
 from dpr_trace.provenance import sha256_bytes
-from dpr_trace.matching import pair_rows
 from dpr_trace.rules.coverage import assess_table_coverage
 from dpr_trace.rules.declared_counts import assess_declared_count_group
 from dpr_trace.rules.boq_integrity import assess_boq_integrity

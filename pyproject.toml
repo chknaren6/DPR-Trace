@@ -17,6 +17,8 @@ dependencies = [
   "reportlab>=4.0",
   "PyYAML>=6.0",
   "jsonschema>=4.20",
+  "numpy>=1.26",
+  "opencv-python-headless>=4.10",
 ]
 
 [tool.setuptools.packages.find]
