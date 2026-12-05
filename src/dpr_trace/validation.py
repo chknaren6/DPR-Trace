@@ -26,6 +26,10 @@ from dpr_trace.models import (
 )
 from dpr_trace.provenance import sha256_bytes
 from dpr_trace.rules.chainage import RULE_ID, RULE_VERSION, compare_chainage
+from dpr_trace.rules.severity_policy import (
+    SEVERITY_POLICY_VERSION,
+    chainage_conflict_severity,
+)
 
 
 APP_VERSION = "0.1.0"
@@ -168,6 +172,7 @@ def create_check_run(
         rule_pack_version=RULE_PACK_VERSION,
         project_reference=project_reference,
         source_file_ids=tuple(source.source_file_id for source in source_files),
+        severity_policy_version=SEVERITY_POLICY_VERSION,
     )
 
 
@@ -214,7 +219,7 @@ def validate_chainage_tables(
                     finding_id=f"finding_{uuid4().hex}",
                     result_id=result.result_id,
                     impact_type="Record-Consistency",
-                    severity="PENDING_OFFICER_ASSESSMENT",
+                    severity=chainage_conflict_severity(),
                     suggested_action=(
                         "Confirm the structure identity and reconcile the chainage against "
                         "the project’s governing source."

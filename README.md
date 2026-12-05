@@ -12,6 +12,8 @@ Validation runs, evidence, findings and officer review events are persisted in a
 
 The run records the checks it did not perform: BOQ arithmetic (no BOQ workbook in the selected run), completeness (no source-defined checklist loaded), and code compliance (no exact clause text and version loaded; verdict abstained). These appear as `NOT_ASSESSED` coverage results, not findings.
 
+Severity is separate from impact type and is tied to `severity-policy-v1.0`. Chainage conflicts remain `PENDING_OFFICER_ASSESSMENT`; this prototype does not infer approval impact from a distance threshold.
+
 ## Run locally
 
 ```bash

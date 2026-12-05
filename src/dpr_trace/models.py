@@ -66,6 +66,7 @@ class CheckRun:
     rule_pack_version: str
     project_reference: str | None
     source_file_ids: tuple[str, ...]
+    severity_policy_version: str = "severity-policy-v1.0"
 
 
 @dataclass(frozen=True)

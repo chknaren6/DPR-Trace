@@ -153,7 +153,8 @@ def _render_run(package: dict, content_by_source: dict[str, bytes]) -> None:
     st.subheader("Run coverage")
     st.caption(
         f"{run['run_id']} · {run['timestamp']} · {run['rule_pack_version']} · "
-        f"{len(package['source_files'])} source files · Machine-generated for officer review"
+        f"{run['severity_policy_version']} · {len(package['source_files'])} source files · "
+        "Machine-generated for officer review"
     )
     counts = {name: 0 for name in ("PASS", "FINDING", "NOT_ASSESSED")}
     for result in results:

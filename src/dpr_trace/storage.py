@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS check_run (
     timestamp TEXT NOT NULL,
     app_version TEXT NOT NULL,
     rule_pack_version TEXT NOT NULL,
+    severity_policy_version TEXT NOT NULL DEFAULT 'severity-policy-v1.0',
     project_reference TEXT
 );
 
@@ -128,6 +129,12 @@ def initialize_database(path: str | Path) -> None:
             _ensure_column(connection, "check_run_result", "match_status", "TEXT")
             _ensure_column(connection, "check_run_result", "verdict_status", "TEXT")
             _ensure_column(connection, "check_run_result", "verdict_abstention_reason", "TEXT")
+            _ensure_column(
+                connection,
+                "check_run",
+                "severity_policy_version",
+                "TEXT NOT NULL DEFAULT 'severity-policy-v1.0'",
+            )
     finally:
         connection.close()
 
@@ -167,13 +174,15 @@ def save_validation_bundle(path: str | Path, bundle: Any) -> None:
         run = bundle.run
         connection.execute(
             """INSERT INTO check_run
-               (run_id, timestamp, app_version, rule_pack_version, project_reference)
-               VALUES (?, ?, ?, ?, ?)""",
+               (run_id, timestamp, app_version, rule_pack_version,
+                severity_policy_version, project_reference)
+               VALUES (?, ?, ?, ?, ?, ?)""",
             (
                 run.run_id,
                 run.timestamp,
                 run.app_version,
                 run.rule_pack_version,
+                run.severity_policy_version,
                 run.project_reference,
             ),
         )

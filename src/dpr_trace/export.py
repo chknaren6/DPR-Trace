@@ -111,6 +111,7 @@ def render_review_pdf(package: dict[str, Any]) -> bytes:
         [para("Run ID"), para(run.get("run_id", ""))],
         [para("Timestamp"), para(run.get("timestamp", ""))],
         [para("Rule pack"), para(run.get("rule_pack_version", ""))],
+        [para("Severity policy"), para(run.get("severity_policy_version", ""))],
         [para("Project reference"), para(package.get("project_reference") or "Not supplied")],
     ]
     story.append(Table(run_data, colWidths=[35 * mm, 230 * mm], style=TableStyle([
