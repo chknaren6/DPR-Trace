@@ -118,7 +118,7 @@ class SyntheticDemoTest(unittest.TestCase):
                 self.assertFalse(app.exception)
                 self.assertEqual(
                     [tab.label for tab in app.tabs],
-                    ["Overview", "Explore evidence", "Drawing scan", "Copilot", "Officer review", "Export package"],
+                    ["Overview", "Explore evidence", "Deviation Intelligence", "Drawing scan", "Copilot", "Officer review", "Export package", "Portfolio"],
                 )
                 self.assertEqual(
                     {item.label: item.value for item in app.metric},

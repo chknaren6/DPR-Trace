@@ -20,7 +20,11 @@ from dpr_trace.extractors.pdf import inspect_pdf, render_evidence_crop
 from dpr_trace.models import Evidence, ReviewStatus, SourceFile
 from dpr_trace.observations import draft_observation
 from dpr_trace.copilot import answer_question
+from dpr_trace.deviation import analyze_deviation
+from dpr_trace.llm.agent import DeviationAgent
 from dpr_trace.provenance import source_file_from_bytes
+from dpr_trace.reconciliation import absence_proof, build_reconciliation
+from dpr_trace import viz
 from dpr_trace.storage import (
     list_recent_runs,
     load_review_package,
@@ -421,7 +425,7 @@ def main() -> None:
         )
         return
 
-    _render_run(package, content_by_source, source_manifest)
+    _render_run(package, content_by_source, source_manifest, scope_manifest)
 
 
 def _apply_workbench_theme() -> None:
@@ -574,15 +578,19 @@ def _severity_chip(severity: str) -> str:
     return f'<span class="dpr-chip {cls}">{severity}</span>'
 
 
+def _escape_html(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def _cite_chip(text: str) -> str:
-    safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return f'<span class="dpr-chip">{safe}</span>'
+    return f'<span class="dpr-chip">{_escape_html(text)}</span>'
 
 
 def _render_run(
     package: dict,
     content_by_source: dict[str, bytes],
     source_manifest: dict,
+    scope_manifest: dict,
 ) -> None:
     run = package["run"]
     results = package["check_results"]
@@ -650,14 +658,24 @@ def _render_run(
     for result in results:
         counts[result["outcome"]] = counts.get(result["outcome"], 0) + 1
 
-    overview_tab, evidence_tab, scan_tab, copilot_tab, review_tab, package_tab = st.tabs(
+    (
+        overview_tab,
+        evidence_tab,
+        deviation_tab,
+        scan_tab,
+        copilot_tab,
+        review_tab,
+        package_tab,
+        portfolio_tab,
+    ) = st.tabs(
         [
-            "Overview", "Explore evidence", "Drawing scan",
-            "Copilot", "Officer review", "Export package",
+            "Overview", "Explore evidence", "Deviation Intelligence",
+            "Drawing scan", "Copilot", "Officer review", "Export package",
+            "Portfolio",
         ]
     )
     with overview_tab:
-        _render_overview(package, results, counts)
+        _render_overview(package, results, counts, scope_manifest)
     with evidence_tab:
         _render_evidence_tab(
             package,
@@ -669,6 +687,8 @@ def _render_run(
             content_by_source,
             run,
         )
+    with deviation_tab:
+        _render_deviation_tab(package, scope_manifest)
     with review_tab:
         _render_findings_tab(
             findings,
@@ -686,14 +706,205 @@ def _render_run(
         _render_copilot_tab(results, findings, evidence_by_id, result_by_id, source_by_id)
     with package_tab:
         _render_package_tab(package, manifest_by_hash)
+    with portfolio_tab:
+        _render_portfolio_tab()
+
+
+def _render_deviation_tab(package: dict, scope_manifest: dict) -> None:
+    st.caption(
+        "Findings grouped into systemic patterns, scored by document and "
+        "ordered into a fix list. Every narration is verified against the "
+        "run's evidence — a claim without citation is blocked."
+    )
+    analysis = analyze_deviation(package, scope_manifest)
+    agent = DeviationAgent(package, scope_manifest)
+
+    brief_text, brief_badge, _ = agent.narrate(
+        "executive_brief",
+        analysis["brief"],
+        {"brief": analysis["brief"], "coverage": agent.get_coverage()},
+    )
+    st.subheader("Executive brief")
+    st.markdown(
+        f'<div class="dpr-finding" style="border-left-color: var(--dpr-accent)">'
+        f"{_escape_html(brief_text)}</div>",
+        unsafe_allow_html=True,
+    )
+    st.caption(brief_badge)
+
+    if not analysis["groups"]:
+        st.info("No findings in this run — nothing to group.")
+        return
+
+    verdict_text, verdict_badge, problems = agent.narrate(
+        "verdict",
+        analysis["verdict"],
+        {"verdict": analysis["verdict"], "score": analysis["score"]},
+    )
+    st.subheader("Where this DPR is failing")
+    st.markdown(f"**{_escape_html(verdict_text)}**")
+    st.caption(verdict_badge)
+    if problems:
+        with st.expander("Verifier blocked a draft — problems found"):
+            st.json(problems)
+
+    patterns_col, score_col = st.columns([1.15, 0.85], gap="large")
+    with patterns_col:
+        st.markdown("**Systemic patterns**")
+        for group in analysis["groups"]:
+            chips = "".join(
+                _cite_chip(fid) for fid in group["finding_ids"]
+            )
+            sev = "/".join(group["severities"])
+            st.markdown(
+                f'<div class="dpr-finding">'
+                f'<div class="dpr-finding-head">'
+                f'<span class="dpr-chip dpr-sev">{group["priority"]}</span> '
+                f"<b>{_escape_html(group['label'])}</b> — {group['count']} finding(s)"
+                f"</div>"
+                f'<div class="dpr-finding-body">{_escape_html(group["example_summary"])}</div>'
+                f'<div class="dpr-finding-body"><b>Fix:</b> {_escape_html(group["fix_text"])}</div>'
+                f'<div class="dpr-finding-body"><b>So what:</b> {_escape_html(group["impact_line"])}</div>'
+                f'<div class="dpr-finding-meta">rules {", ".join(group["rules"])} · '
+                f"severity {sev} · findings {chips}</div>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+    with score_col:
+        st.markdown("**Concentration score**")
+        score = analysis["score"]
+        if score["per_source"]:
+            st.markdown("Findings per document")
+            st.dataframe(
+                pd.DataFrame(
+                    [{"Document": k, "Findings involved": v}
+                     for k, v in score["per_source"].items()]
+                ),
+                width="stretch", hide_index=True,
+            )
+        if score["per_table"]:
+            st.markdown("Findings per table")
+            st.dataframe(
+                pd.DataFrame(
+                    [{"Table": k, "Findings": v}
+                     for k, v in score["per_table"].items()]
+                ),
+                width="stretch", hide_index=True,
+            )
+        if score["per_rule"]:
+            st.markdown("Findings per check")
+            st.dataframe(
+                pd.DataFrame(
+                    [{"Check": k, "Findings": v}
+                     for k, v in score["per_rule"].items()]
+                ),
+                width="stretch", hide_index=True,
+            )
+
+    st.subheader("Fix order")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Priority": g["priority"],
+                    "Pattern": g["label"],
+                    "Findings": g["count"],
+                    "Concrete fix": g["fix_text"],
+                }
+                for g in analysis["groups"]
+            ]
+        ),
+        width="stretch",
+        hide_index=True,
+    )
+    with st.expander("Clause retrieval — R-CODE-01 remains ABSTAINED"):
+        clause_path = PROJECT_DIR / "clauses" / "irc_sample_20.json"
+        st.caption(
+            "No exact clause text with version exists in the cited sources, so "
+            "the clause check cannot confirm or fail compliance. The retrieved "
+            "entries below are publication metadata for the officer — they "
+            "activate the retrieval path without faking a verdict."
+        )
+        if not clause_path.exists():
+            st.info("No clause corpus loaded — retrieval path ready, corpus absent.")
+        else:
+            corpus = json.loads(clause_path.read_text(encoding="utf-8"))
+            query_tokens = {
+                token
+                for group in analysis["groups"]
+                for token in (
+                    group["label"] + " " + " ".join(group["rules"])
+                ).lower().split()
+            }
+            domain_terms = {
+                "bridge", "culvert", "intersection", "interchange",
+                "design", "project", "specification", "report",
+            }
+            scored = []
+            for clause in corpus.get("clauses", []):
+                haystack = (
+                    clause["title"] + " " + clause["summary"]
+                ).lower()
+                score = sum(
+                    1 for token in query_tokens & domain_terms if token in haystack
+                )
+                scored.append((score, clause))
+            ranked = [c for s, c in sorted(scored, key=lambda t: -t[0]) if s > 0]
+            for clause in (ranked or [c for _, c in scored][:3])[:3]:
+                st.markdown(
+                    f"**{clause['clause_id']}** — {clause['title']}  \n"
+                    f"{clause['summary']} "
+                    f"<span class='dpr-chip'>{_escape_html(clause['source'])}</span>",
+                    unsafe_allow_html=True,
+                )
+            st.caption(f"Corpus: {corpus.get('corpus_version', 'unversioned')}")
+
+    with st.expander("Raw deviation analysis (audit view)"):
+        st.json(analysis)
+
+
+def _render_portfolio_tab() -> None:
+    st.caption(
+        "Batch validation summaries produced by scripts/batch_validate.py. "
+        "Synthetic projects are labelled and never mixed with real runs."
+    )
+    summary_files = sorted(
+        (PROJECT_DIR / "runs").glob("*/portfolio_summary.json")
+    ) + sorted((PROJECT_DIR / "runs").glob("portfolio_summary.json"))
+    rows = []
+    for path in summary_files:
+        try:
+            summaries = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(summaries, dict):
+            summaries = summaries.get("projects", [summaries])
+        for item in summaries:
+            totals = item.get("totals") or {}
+            rows.append({
+                "Project": item.get("project") or item.get("project_dir") or "?",
+                "Mode": "SYNTHETIC" if item.get("synthetic") else "sample",
+                "Run": str(item.get("run_id", ""))[:12],
+                "Checks": totals.get("check_results", item.get("check_results")),
+                "PASS": totals.get("pass", item.get("pass")),
+                "Findings": item.get("findings", totals.get("findings")),
+                "Not assessed": totals.get("not_assessed"),
+            })
+    if not rows:
+        st.info(
+            "No portfolio summaries yet. Run scripts/batch_validate.py against "
+            "two project directories to populate this view."
+        )
+        return
+    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
 
 def _render_drawing_scan_tab() -> None:
     st.caption(
-        "Detection aid for drawing pages (GADs, TCS sheets, plan and profile). "
-        "It counts annotation regions and highlights dimension-like text; purely "
-        "graphical regions are marked for officer review. No compliance verdict "
-        "is derived from drawings in this prototype."
+        "Drawing triage — finds annotation regions on drawing pages (GADs, TCS "
+        "sheets, plan and profile) so the officer knows what needs a human read. "
+        "It does not read dimensions; graphic-only regions stay for officer "
+        "review. No compliance verdict is derived from drawings."
     )
     upload = st.file_uploader(
         "Drawing PDF", type=["pdf"], key="drawing_scan_upload"
@@ -728,11 +939,37 @@ def _render_drawing_scan_tab() -> None:
     metrics[4].metric("Text layer", "Yes" if stats["text_layer_present"] else "No")
     if not stats["text_layer_present"]:
         st.warning(
-            "No embedded text layer on this page — annotation regions cannot be "
-            "classified; OCR is intentionally out of scope, so this page needs "
-            "officer review."
+            "No embedded text layer on this page — regions cannot be classified "
+            "from text. The experimental OCR path below can be tried, but its "
+            "output is provisional and never auto-confirmed."
         )
     st.image(scan.image_png, caption=f"Page {page_number} — orange = dimension-like text, green = text region, red = graphic-only region")
+    with st.expander("OCR this page (experimental, quality-gated LOW)"):
+        st.caption(
+            "Reads the rendered page with Tesseract if available. OCR text is "
+            "provisional: it is stored at quality LOW and cannot confirm any "
+            "value until an officer accepts it."
+        )
+        if st.button("Run OCR on this page", key="drawing_ocr_button"):
+            import tempfile  # noqa: PLC0415
+
+            from dpr_trace.ocr import ocr_crop  # noqa: PLC0415
+
+            with tempfile.NamedTemporaryFile(suffix=".png", delete=True) as tmp:
+                tmp.write(scan.image_png)
+                tmp.flush()
+                result = ocr_crop(tmp.name)
+            if result["status"] == "OCR_COMPLETE":
+                st.warning(f"NOT ASSESSED — {result['reason']}")
+                st.write(
+                    f"Confidence: {result['confidence']} · "
+                    f"quality: {result['quality']} (provisional)"
+                )
+                st.text_area(
+                    "OCR text (unverified)", result["text"], height=140
+                )
+            else:
+                st.info(f"NOT ASSESSED — {result['reason']}")
     if stats["dimension_strings"]:
         st.subheader("Dimension-like annotations detected")
         st.caption("Cited from the embedded text layer; not independently verified.")
@@ -789,7 +1026,12 @@ def _render_copilot_tab(
                 st.caption("Cited via the linked check result.")
 
 
-def _render_overview(package: dict, results: list[dict], counts: dict[str, int]) -> None:
+def _render_overview(
+    package: dict,
+    results: list[dict],
+    counts: dict[str, int],
+    scope_manifest: dict,
+) -> None:
     st.caption("Coverage is reported per check result. Not assessed means the check lacked its required inputs.")
     metrics = st.columns(4)
     metrics[0].metric("Checks recorded", len(results))
@@ -839,6 +1081,75 @@ def _render_overview(package: dict, results: list[dict], counts: dict[str, int])
             width="stretch",
             alt="Stacked count of pass, finding and not assessed results for each check",
         )
+    recon = build_reconciliation(package, scope_manifest)
+    with st.expander(
+        "Coverage reconciliation — where every extracted row went", expanded=False
+    ):
+        st.dataframe(
+            pd.DataFrame(recon["stages"]),
+            width="stretch",
+            hide_index=True,
+        )
+        st.caption(
+            "Checks are not rows: each matched pair feeds the chainage, span and "
+            "presence comparisons, so check results outnumber pair inputs."
+        )
+        if recon["not_assessed"]:
+            st.markdown("**Not assessed — named, none hidden**")
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Rule": item["rule"],
+                            "Summary": item["summary"],
+                            "Reason": item["reason"],
+                        }
+                        for item in recon["not_assessed"]
+                    ]
+                ),
+                width="stretch",
+                hide_index=True,
+            )
+        absence_rows = []
+        result_by_id = {r["result_id"]: r for r in results}
+        for finding in package.get("findings", []):
+            if not finding["rule_id"].startswith("R-PR"):
+                continue
+            proof = absence_proof(
+                finding,
+                result_by_id.get(finding["result_id"], {}),
+                package,
+                scope_manifest,
+            )
+            if not proof:
+                continue
+            status = (
+                f"found {proof['occurrences_in_counterpart']} row(s) — not absent"
+                if proof["occurrences_in_counterpart"]
+                else "0 occurrences — genuinely absent"
+            )
+            absence_rows.append({
+                "Missing record": proof["value"],
+                "Present in": (
+                    f"{proof['present_display']} "
+                    f"({proof['present_count']} rows extracted)"
+                ),
+                "Searched": (
+                    f"{proof['counterpart_display']} "
+                    f"({proof['counterpart_count']} rows extracted)"
+                ),
+                "Result": status,
+            })
+        if absence_rows:
+            st.markdown("**Absence proof — we show the search, not just the gap**")
+            st.dataframe(
+                pd.DataFrame(absence_rows), width="stretch", hide_index=True
+            )
+            st.caption(
+                "Each counterpart segment was extracted row-by-row; a record is "
+                "declared absent only after its value fails to occur there."
+            )
+
     st.subheader("Results")
     finding_by_result = {
         finding["result_id"]: finding for finding in package.get("findings", [])
@@ -864,6 +1175,19 @@ def _render_overview(package: dict, results: list[dict], counts: dict[str, int])
         width="stretch",
         hide_index=True,
     )
+    st.subheader("Run evidence at a glance")
+    chart_a, chart_b = st.columns(2, gap="large")
+    with chart_a:
+        st.plotly_chart(viz.outcome_donut(package), width="stretch")
+        st.plotly_chart(viz.findings_by_rule(package), width="stretch")
+    with chart_b:
+        st.plotly_chart(viz.findings_by_source(package), width="stretch")
+        st.plotly_chart(viz.findings_by_table(package, scope_manifest), width="stretch")
+    st.caption(
+        f"Source: CheckRun {package['run']['run_id'][:12]}… · "
+        f"{len(results)} results · all figures computed from the run ledger."
+    )
+
     with st.expander("Run and source versions"):
         st.json({
             "run_id": package["run"]["run_id"],

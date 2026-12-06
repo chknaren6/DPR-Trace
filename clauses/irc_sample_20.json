@@ -1,0 +1,26 @@
+{
+  "corpus_version": "irc-sample-20-v0.1",
+  "note": "Hand-curated reference entries from the public IRC catalogue. Clause titles and code numbers are publication metadata, not compliance text — R-CODE-01 remains ABSTAINED until exact clause text with version is loaded into scope.",
+  "clauses": [
+    {"clause_id": "IRC:SP:84-2019", "title": "Manual of Specifications & Standards for Four Laning of Highways Through Public Private Partnership", "source": "Indian Roads Congress publication catalogue", "summary": "Baseline specification manual for four-lane PPP highway projects."},
+    {"clause_id": "IRC:SP:73-2018", "title": "Manual of Specifications & Standards for Two Laning of Highways with Paved Shoulder", "source": "Indian Roads Congress publication catalogue", "summary": "Specification manual governing two-lane highway works."},
+    {"clause_id": "IRC:SP:87-2019", "title": "Manual of Specifications & Standards for Six Laning of Highways", "source": "Indian Roads Congress publication catalogue", "summary": "Specification manual for six-lane highway projects."},
+    {"clause_id": "IRC:5-2015", "title": "Standard Specifications and Code of Practice for Road Bridges, Section I – General Features of Design", "source": "Indian Roads Congress publication catalogue", "summary": "General design requirements for road bridges."},
+    {"clause_id": "IRC:6-2017", "title": "Standard Specifications and Code of Practice for Road Bridges, Section II – Loads and Load Combinations", "source": "Indian Roads Congress publication catalogue", "summary": "Loading standards including live load and load combinations for bridges."},
+    {"clause_id": "IRC:24-2010", "title": "Standard Specifications and Code of Practice for Road Bridges, Section V – Steel Road Bridges", "source": "Indian Roads Congress publication catalogue", "summary": "Design requirements for steel bridge superstructures."},
+    {"clause_id": "IRC:112-2020", "title": "Code of Practice for Concrete Road Bridges", "source": "Indian Roads Congress publication catalogue", "summary": "Unified code for reinforced and prestressed concrete bridges."},
+    {"clause_id": "IRC:SP:13-2022", "title": "Guidelines for the Design of Small Bridges and Culverts", "source": "Indian Roads Congress publication catalogue", "summary": "Design guidance for minor bridges, pipe and box culverts."},
+    {"clause_id": "IRC:38-2010", "title": "Guidelines for Design of Horizontal Curves for Highways and Design Tables", "source": "Indian Roads Congress publication catalogue", "summary": "Horizontal alignment design parameters and tables."},
+    {"clause_id": "IRC:SP:23-1983", "title": "Vertical Curves for Highways", "source": "Indian Roads Congress publication catalogue", "summary": "Vertical alignment and gradient design guidance."},
+    {"clause_id": "IRC:73-1980", "title": "Geometric Design Standards for Rural (Non-Urban) Highways", "source": "Indian Roads Congress publication catalogue", "summary": "Geometric design standards applicable to rural highway sections."},
+    {"clause_id": "IRC:86-1983", "title": "Geometric Design Standards for Urban Roads in Plains", "source": "Indian Roads Congress publication catalogue", "summary": "Geometric standards for urban road sections."},
+    {"clause_id": "IRC:92-2017", "title": "Guidelines for the Design of Interchanges in Urban Areas", "source": "Indian Roads Congress publication catalogue", "summary": "Design guidance for grade separators and interchanges."},
+    {"clause_id": "IRC:SP:41-1994", "title": "Guidelines for the Design of At-Grade Intersections in Rural and Urban Areas", "source": "Indian Roads Congress publication catalogue", "summary": "Design requirements for at-grade junctions and intersections."},
+    {"clause_id": "IRC:103-2022", "title": "Guidelines for Pedestrian Facilities", "source": "Indian Roads Congress publication catalogue", "summary": "Provision of footpaths, crossings and pedestrian underpasses."},
+    {"clause_id": "IRC:SP:55-2014", "title": "Guidelines for Safety in Construction Zones", "source": "Indian Roads Congress publication catalogue", "summary": "Traffic management and safety at work zones."},
+    {"clause_id": "IRC:SP:99-2013", "title": "Manual of Specifications and Standards for Expressways", "source": "Indian Roads Congress publication catalogue", "summary": "Specification manual for access-controlled expressways."},
+    {"clause_id": "IRC:SP:19-2001", "title": "Manual for Survey, Investigation and Preparation of Road Projects", "source": "Indian Roads Congress publication catalogue", "summary": "Requirements for surveys and investigations feeding a DPR."},
+    {"clause_id": "IRC:SP:108-2015", "title": "Guidelines for Preparation of Detailed Project Report for Expressways", "source": "Indian Roads Congress publication catalogue", "summary": "DPR structure and content requirements for expressways."},
+    {"clause_id": "IRC:SP:40-2019", "title": "Guidelines for Preparation of Detailed Project Report for National Highways", "source": "Indian Roads Congress publication catalogue", "summary": "DPR preparation guidance for national highway projects."}
+  ]
+}
