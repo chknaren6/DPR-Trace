@@ -30,8 +30,22 @@ from dpr_trace.models import (
     ReviewStatus,
     SourceFile,
 )
+from dpr_trace.adapters.excel_boq import _number_format_places
 from dpr_trace.provenance import sha256_bytes
-from dpr_trace.rules.severity_policy import boq_arithmetic_severity
+from dpr_trace.rules.severity_policy import (
+    STATED_TOTAL_MINOR_DELTA_CAP,
+    boq_arithmetic_severity,
+    stated_total_severity,
+)
+
+
+def _materiality_threshold(displayed_decimals: int | None) -> Decimal:
+    """Half of the last displayed digit — the largest delta that can be pure
+    display rounding. Unknown precision yields zero tolerance (any nonzero
+    delta is reported)."""
+    if displayed_decimals is None:
+        return Decimal(0)
+    return Decimal("0.5").scaleb(-displayed_decimals)
 
 
 RULE_ID = "R-BOQ-02"
@@ -238,12 +252,55 @@ def assess_boq_integrity(
         ))
     else:
         delta = stated_total - computed
+        abs_delta = abs(delta)
+        displayed_decimals = _number_format_places(cell.number_format)
+        threshold = _materiality_threshold(displayed_decimals)
         details["delta"] = str(delta)
+        details["displayed_decimals"] = displayed_decimals
+        details["materiality_threshold"] = str(threshold)
+        details["minor_delta_cap"] = str(STATED_TOTAL_MINOR_DELTA_CAP)
+        if abs_delta <= threshold:
+            details["materiality_note"] = (
+                f"Delta {abs_delta} is within half the last displayed digit "
+                f"({threshold} at {displayed_decimals} decimals) — consistent "
+                "with display rounding; no action."
+            )
+            results.append(_integrity_result(
+                run, rule_id, rule_version, CheckOutcome.PASS,
+                (
+                    f"Stated total {cell.coordinate} = {stated_total} differs from "
+                    f"the item-amount sum {computed} by {delta} — within displayed "
+                    "precision, no action."
+                ),
+                (evidence.evidence_id,) + tuple(
+                    item.evidence_id for row in extraction.rows for item in row.evidence
+                ),
+                details,
+            ))
+            return BoqIntegrityOutcome(
+                tuple(results), tuple(findings), tuple(evidence_records)
+            )
+        severity = stated_total_severity(abs_delta)
+        if severity == "Minor":
+            details["materiality_note"] = (
+                f"Delta {abs_delta} exceeds the displayed-precision bound "
+                f"{threshold} but is at or below the minor-delta cap "
+                f"{STATED_TOTAL_MINOR_DELTA_CAP} — a rounding-scale "
+                "inconsistency the officer should confirm, not a cost error."
+            )
+        else:
+            details["materiality_note"] = (
+                f"Delta {abs_delta} exceeds both the displayed-precision bound "
+                f"{threshold} and the minor-delta cap "
+                f"{STATED_TOTAL_MINOR_DELTA_CAP} — the stated total is "
+                "inconsistent with the item amounts."
+            )
         result = _integrity_result(
             run, rule_id, rule_version, CheckOutcome.FINDING,
             (
                 f"Stated total {cell.coordinate} = {stated_total} differs from "
-                f"the sum of item amounts {computed} by {delta}."
+                f"the sum of item amounts {computed} by {delta} "
+                f"({severity.lower()} materiality)."
             ),
             (evidence.evidence_id,), details,
         )
@@ -252,10 +309,11 @@ def assess_boq_integrity(
             finding_id=f"finding_{uuid4().hex}",
             result_id=result.result_id,
             impact_type="Quantity-Cost",
-            severity=boq_arithmetic_severity(),
+            severity=severity,
             suggested_action=(
-                "Reconcile the stated grand total with the item rows; confirm "
-                "whether rows are missing from the sum or the total cell is stale."
+                "Confirm whether the stated total cell carries carried-over "
+                "rounding before treating it as an estimate error; if the delta "
+                "is real, reconcile the stated grand total with the item rows."
             ),
             review_status=ReviewStatus.NEEDS_OFFICER_RESOLUTION,
             match_basis={
