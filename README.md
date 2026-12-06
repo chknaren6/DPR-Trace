@@ -107,7 +107,7 @@ python -m ruff check src tests scripts
 PYTHONPATH=src python scripts/print_run_stats.py          # reprint run numbers from the persisted package
 ```
 
-A private hand-checked control set (28 chainage fields, 51 BOQ cells) scores 28/28 and 51/51 locally; sample-derived golden files are intentionally excluded from Git under the Hackathon material-use restriction.
+A private hand-checked control set (28 chainage fields, 51 BOQ cells) scores 28/28 and 51/51 locally; sample-derived golden files are intentionally excluded from Git under the Hackathon material-use restriction. The control set covers those 79 cells only — the remaining check outputs are produced by the same deterministic adapter + matcher path but are not individually hand-verified.
 
 ## Status
 

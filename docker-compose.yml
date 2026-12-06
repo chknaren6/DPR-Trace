@@ -3,6 +3,9 @@ services:
     build: .
     ports:
       - "127.0.0.1:8501:8501"
+    env_file:
+      - path: .env
+        required: false
     volumes:
       - dpr-trace-state:/app/.dpr_trace
     read_only: true

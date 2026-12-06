@@ -19,6 +19,11 @@ dependencies = [
   "jsonschema>=4.20",
   "numpy>=1.26",
   "opencv-python-headless>=4.10",
+  "plotly>=5.20",
+  "python-dotenv>=1.0",
+  "openai>=1.40",
+  "pytesseract>=0.3.10",
+  "Pillow>=10.0",
 ]
 
 [tool.setuptools.packages.find]

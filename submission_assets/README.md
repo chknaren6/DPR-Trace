@@ -16,6 +16,9 @@ then regenerate the synthetic project and capture the same five views.
 4. `04_boq_paise.png` — the BOQ stated-total finding card showing the
    paise trail (computed/stated/delta paise, cap, materiality note).
 5. `05_copilot_citations.png` — a copilot answer with citation chips.
+6. `06_drawing_ocr.png` — Drawing scan: OpenCV region boxes + one real
+   OCR read showing the LOW/provisional quality gate (requires
+   `DPR_TRACE_TESSERACT_CMD` + `pytesseract`; skip if unavailable).
 
 ## Video (1)
 

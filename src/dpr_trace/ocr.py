@@ -7,9 +7,18 @@ confirmed by an officer before it can inform any check.
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 from typing import Any
+
+
+def _tesseract_cmd() -> str | None:
+    """Resolve the tesseract binary: env override first, then PATH."""
+    configured = os.environ.get("DPR_TRACE_TESSERACT_CMD")
+    if configured:
+        return configured if Path(configured).is_file() else None
+    return shutil.which("tesseract")
 
 
 def ocr_available() -> tuple[bool, str]:
@@ -18,7 +27,7 @@ def ocr_available() -> tuple[bool, str]:
         import pytesseract  # noqa: PLC0415, F401
     except ImportError:
         return False, "pytesseract is not installed in this environment"
-    if not shutil.which("tesseract"):
+    if not _tesseract_cmd():
         return False, "tesseract binary not found on PATH"
     return True, "tesseract available"
 
@@ -36,7 +45,8 @@ def ocr_crop(image_path: str | Path) -> dict[str, Any]:
         }
     import pytesseract  # noqa: PLC0415
 
-    if not shutil.which("tesseract"):
+    cmd = _tesseract_cmd()
+    if not cmd:
         return {
             "status": "NOT_ASSESSED",
             "reason": "tesseract binary not found on PATH",
@@ -47,6 +57,7 @@ def ocr_crop(image_path: str | Path) -> dict[str, Any]:
     try:
         from PIL import Image  # noqa: PLC0415
 
+        pytesseract.pytesseract.tesseract_cmd = cmd
         data = pytesseract.image_to_data(
             Image.open(str(image_path)), output_type=pytesseract.Output.DICT
         )
