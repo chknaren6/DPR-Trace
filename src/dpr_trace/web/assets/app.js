@@ -721,15 +721,16 @@ function vCopilot() {
       const r = await api.get(`/api/runs/${state.runId}/copilot?q=${encodeURIComponent(q)}`);
       out.innerHTML = "";
       const card = h("div", { class: "card pad-lg" });
+      const citChip = (c) => chip(
+        `${c.file} · ${c.page ? `p.${c.page} · ` : ""}${c.locator}: ${c.value}`, "acc");
       if (r.narration?.text) {
         card.append(h("div", { class: "answer" }, r.narration.text),
           h("div", { class: "citrow" },
-            chip(`${r.narration.badge} · ${r.narration.provider || ""}`),
+            chip(r.narration.badge || "narration"),
             chip(`${r.narration.blocked_claims?.length || 0} blocked claims`)));
         const cited = (r.narration.citations || []).filter(Boolean);
         if (cited.length) {
-          card.append(h("div", { class: "citrow" }, cited.map((c) =>
-            chip(`${c.file} · p.${c.page} · ${c.locator}: ${c.value}`, "acc"))));
+          card.append(h("div", { class: "citrow" }, cited.map(citChip)));
         }
       } else {
         card.append(h("div", { class: "answer" }, r.answer),
@@ -742,7 +743,7 @@ function vCopilot() {
           h("div", { class: "body" },
             h("div", { style: "font-size:13px" }, e.text),
             h("div", { class: "citrow" },
-              (e.citations || []).map((c) => chip(`${c.file} · p.${c.page} · ${c.locator}: ${c.value}`, "acc")),
+              (e.citations || []).map(citChip),
               e.citations?.length ? null : h("span", { class: "hint" }, "Cited via the linked check result."))));
         out.append(det);
       }
@@ -752,6 +753,11 @@ function vCopilot() {
   const askBtn = h("button", { class: "btn primary", onclick: ask }, "Ask");
   view.append(h("div", { class: "card" },
     h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" }, input, askBtn), sug), out);
+  if (state.copilotSeed) {
+    input.value = state.copilotSeed;
+    state.copilotSeed = null;
+    ask();
+  }
 }
 
 /* ---------- new validation run ---------- */
@@ -887,8 +893,15 @@ async function vExport() {
 /* ---------- router + boot ---------- */
 
 function router() {
-  const r = (location.hash.replace(/^#\/?/, "") || "dashboard").split("?")[0];
+  const raw = location.hash.replace(/^#\/?/, "") || "dashboard";
+  const [r, qs] = raw.split("?");
   state.route = ROUTES[r] ? r : "dashboard";
+  const params = new URLSearchParams(qs || "");
+  if (params.get("id")) {
+    if (r === "findings") state.selFinding = params.get("id");
+    if (r === "evidence") state.selResult = params.get("id");
+  }
+  state.copilotSeed = params.get("q") || null;
   render();
 }
 
