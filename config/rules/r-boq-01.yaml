@@ -13,3 +13,8 @@ headers:
   amount: ["amount"]
 required_evidence_count: 3
 rounding_source: amount_cell_number_format
+# Money is computed in integer paise (no float). Final amounts round
+# half-up to the nearest paise; intermediate products keep full Decimal
+# precision. Prototype policy, documented, not NHAI-issued.
+money_unit: paise
+rounding: ROUND_HALF_UP

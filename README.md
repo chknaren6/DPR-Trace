@@ -28,20 +28,20 @@ Unmatched rows surface as Record-Completeness findings — they are never silent
 
 ## Sample run (NH753B: Main Report + Schedule B + cost estimate)
 
-**147 check results in ~21 s: 133 PASS · 12 findings · 2 NOT_ASSESSED** — 22 tables, 249 rows, 138 pages.
+**145 checks + 2 coverage gaps, ~21 s: 133 PASS · 12 findings** — 319 evidence records across 22 tables / 249 structure rows / 138 pages. All counts come from `stats.run_stats()`; `scripts/print_run_stats.py` reprints them from the persisted run package.
 
 The findings are real properties of the sample documents:
 
 - 5 minor intersections in Schedule B §3.1.2 absent from Main Report Table 6-15 (Major, Record-Completeness)
 - 4 declared-count conflicts between MR Table 6-8 and SB §7.7, including the report's 11-PUP declaration contradicting its own 12 detail rows (Major)
 - 2 chainage candidate conflicts, 5 m deltas, pending officer identity review
-- 1 stated BOQ total off by ₹0.02 vs the recomputed item sum (Major, Quantity-Cost)
+- 1 stated BOQ total off by 2 paise (₹0.02) vs the recomputed item sum — **Minor** under the officer-configurable materiality cap in `config/rules/r-boq-02.yaml` (all money math in integer paise)
 
-The 2 `NOT_ASSESSED` are code-compliance and checklist checks that abstain with documented reasons — no clause text or checklist exists in the sources.
+The 2 coverage gaps are code-compliance and checklist checks that abstain with documented reasons — no clause text or checklist exists in the sources. They are reported separately, never counted as checks.
 
 ## Workbench
 
-Streamlit app with six views: **Overview** (counts, coverage, run profile), **Explore evidence** (search, filters, cited PDF crops), **Drawing scan** (OpenCV/text-layer region detection on any drawing page — detection aid only), **Copilot** (citation-only Q&A over run data; answers "not in evidence" rather than guessing), **Officer review** (draft observations, persisted decisions), **Export package**.
+Streamlit app with eight views: **Overview** (counts, reconciliation, run profile, EDA charts), **Explore evidence** (search, filters, cited PDF crops), **Deviation Intelligence** (deterministic finding grouping, executive brief, fix previews — LLM narration optional via `OPENAI_API_KEY`), **Drawing scan** (OpenCV/text-layer region detection on any drawing page — detection aid only), **Copilot** (citation-only Q&A over run data; answers "not in evidence" rather than guessing), **Officer review** (draft observations, persisted decisions), **Export package** (JSON/PDF + demo proof pack ZIP), **Portfolio** (batch run comparison).
 
 ## Run locally
 
@@ -73,7 +73,7 @@ python scripts/generate_synthetic_demo.py
 cd synthetic_demo && streamlit run ../src/dpr_trace/app.py
 ```
 
-Produces a fully synthetic labelled project — generated PDFs, workbook and config — exercising the same pipeline (expected: 4 `PASS`, 3 `FINDING`, 2 `NOT_ASSESSED`). `synthetic_demo/` and `sample_data/` are excluded from Git.
+Produces a fully synthetic labelled project — generated PDFs, workbook and config — exercising the same pipeline (expected: 4 `PASS`, 3 `FINDING` across 7 real checks, + 2 coverage gaps). `synthetic_demo/` and `sample_data/` are excluded from Git.
 
 ## Docker
 

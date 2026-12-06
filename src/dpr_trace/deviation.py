@@ -12,6 +12,8 @@ from collections import Counter
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from dpr_trace.stats import run_stats
+
 
 def _decimal(value: Any) -> Decimal | None:
     try:
@@ -174,6 +176,131 @@ def _fix_text(
     )
 
 
+def _internal_conflicts(
+    result: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Detect a document contradicting its own detail rows.
+
+    For declared-count findings, each declared entry names a role and a
+    total; ``detail_counts_by_role`` holds the pipeline's own row count
+    for the same role. A declared total that differs from its own
+    document's detail rows is an internal contradiction — computed, not
+    keyed to any structure type.
+    """
+    details = result.get("details") or {}
+    detail_counts = details.get("detail_counts_by_role") or {}
+    conflicts = []
+    for declared in details.get("declared") or []:
+        role = declared.get("role")
+        detail_count = detail_counts.get(role)
+        if (
+            detail_count is not None
+            and declared.get("declared_total") is not None
+            and int(declared["declared_total"]) != int(detail_count)
+        ):
+            conflicts.append({
+                "role": role,
+                "declared_display": declared.get(
+                    "display_name", declared.get("count_id")
+                ),
+                "declared_total": declared["declared_total"],
+                "detail_count": detail_count,
+                "evidence_id": declared.get("evidence_id"),
+            })
+    return conflicts
+
+
+def _fix_preview(
+    key: str,
+    members: list[dict],
+    tables_by_id: dict,
+    evidence_by_id: dict,
+) -> list[dict[str, str]]:
+    """Before/after rows per group — computed from evidence, never picked.
+
+    Where two values disagree the preview always shows both options; the
+    tool never decides which document governs.
+    """
+    kind, _, param = key.partition(":")
+    rows: list[dict[str, str]] = []
+
+    if kind == "present_absent":
+        counterpart = tables_by_id.get(param, {})
+        for member in members:
+            unmatched = (member["result"].get("details") or {}).get(
+                "unmatched_row", {}
+            )
+            rows.append({
+                "Location": counterpart.get("display_name", param),
+                "Current": f"no row for {unmatched.get('raw_value', '?')}",
+                "Proposed": (
+                    f"add record {unmatched.get('raw_value', '?')} from "
+                    f"{unmatched.get('table_id', '?')} row "
+                    f"{unmatched.get('row_id', '?')} — or confirm the "
+                    "schedule overstates"
+                ),
+                "After fix": "R-PR-01 PASS on re-run",
+            })
+    elif kind == "declared_count":
+        for member in members:
+            details = member["result"].get("details") or {}
+            detail_counts = details.get("detail_counts_by_role") or {}
+            for declared in details.get("declared") or []:
+                role = declared.get("role")
+                detail = detail_counts.get(role, "?")
+                rows.append({
+                    "Location": declared.get(
+                        "display_name", declared.get("count_id", "?")
+                    ),
+                    "Current": f"declares {declared.get('declared_total')}",
+                    "Proposed": (
+                        f"either update declared to match detail rows ({detail}) "
+                        f"or fix the detail rows — the document must pick one"
+                    ),
+                    "After fix": "R-CNT-01 PASS on re-run",
+                })
+    elif kind == "chainage_delta":
+        for member in members:
+            values = [
+                evidence_by_id[eid]
+                for eid in member["result"].get("evidence_ids", [])
+                if eid in evidence_by_id
+            ]
+            raws = [str(v.get("raw_value", "?")) for v in values]
+            locators = [str(v.get("locator", "?")) for v in values]
+            if len(raws) >= 2:
+                rows.append({
+                    "Location": " / ".join(locators),
+                    "Current": f"{raws[0]} vs {raws[1]}",
+                    "Proposed": (
+                        f"confirm governing chainage — either {raws[0]} or "
+                        f"{raws[1]}; update the non-governing document. The "
+                        "tool does not pick."
+                    ),
+                    "After fix": "R-CH-01 PASS on re-run",
+                })
+    elif kind == "boq_stated_total":
+        for member in members:
+            details = member["result"].get("details") or {}
+            rows.append({
+                "Location": (
+                    f"{details.get('worksheet', '?')} "
+                    f"cell {details.get('stated_total_cell', '?')}"
+                ),
+                "Current": (
+                    details.get("stated_inr")
+                    or f"{details.get('stated_total', '?')}"
+                ),
+                "Proposed": (
+                    f"if the delta is real, update stated total to computed "
+                    f"{details.get('computed_inr') or details.get('computed_total', '?')} "
+                    "— or confirm carried-over rounding in the workbook"
+                ),
+                "After fix": "R-BOQ-02 PASS on re-run",
+            })
+    return rows
+
+
 def analyze_deviation(
     package: dict[str, Any],
     scope_manifest: dict[str, Any],
@@ -213,6 +340,11 @@ def analyze_deviation(
             }
         )
         fix, impact = _fix_text(key, members, tables_by_id, source_names)
+        internal = [
+            conflict
+            for m in members
+            for conflict in _internal_conflicts(m["result"])
+        ]
         out_groups.append({
             "key": key,
             "label": _pattern_label(key, members, tables_by_id),
@@ -226,6 +358,10 @@ def analyze_deviation(
             "example_summary": members[0]["result"].get("summary", ""),
             "fix_text": fix,
             "impact_line": impact,
+            "internal_conflicts": internal,
+            "fix_preview": _fix_preview(
+                key, members, tables_by_id, evidence_by_id
+            ),
         })
     order = {"P1": 0, "P2": 1, "P3": 2}
     out_groups.sort(key=lambda g: (order[g["priority"]], -g["count"], g["key"]))
@@ -274,16 +410,21 @@ def analyze_deviation(
     if internal:
         verdict += f" {internal} finding(s) are internal to a single document."
 
+    stats = run_stats(package, scope_manifest)
     grouped = sum(g["count"] for g in out_groups if g["count"] >= 2)
     systemic = sum(1 for g in out_groups if g["count"] >= 2)
     top = out_groups[0] if out_groups else None
-    outcome_counts = Counter(r["outcome"] for r in package["check_results"])
     brief = (
-        f"{len(package['check_results'])} checks · "
-        f"{outcome_counts['PASS']} PASS · {findings_total} findings · "
-        f"{outcome_counts['NOT_ASSESSED']} not assessed. "
-        f"{systemic} systemic pattern(s) cover {grouped} of {findings_total} "
-        "findings. "
+        f"{stats['real_checks']} checks · {stats['pass']} PASS · "
+        f"{findings_total} findings · {stats['not_assessed']} not assessed"
+    )
+    if stats["gap_count"]:
+        brief += (
+            f" · {stats['gap_count']} coverage gap(s) reported separately"
+        )
+    brief += (
+        f". {systemic} systemic pattern(s) cover {grouped} of "
+        f"{findings_total} findings. "
     )
     if top:
         brief += (

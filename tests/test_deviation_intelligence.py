@@ -85,20 +85,18 @@ class VerifierTest(unittest.TestCase):
 
 class MaterialityTest(unittest.TestCase):
     def test_minor_delta_tier(self) -> None:
-        from decimal import Decimal
-
         from dpr_trace.rules.severity_policy import stated_total_severity
 
-        self.assertEqual(stated_total_severity(Decimal("0.02")), "Minor")
-        self.assertEqual(stated_total_severity(Decimal("500")), "Major")
+        self.assertEqual(stated_total_severity(2, 100), "Minor")
+        self.assertEqual(stated_total_severity(500, 100), "Major")
 
     def test_displayed_precision_pass(self) -> None:
         from decimal import Decimal
 
-        from dpr_trace.rules.boq_integrity import _materiality_threshold
+        from dpr_trace.money import half_unit_paise
 
-        self.assertEqual(_materiality_threshold(2), Decimal("0.005"))
-        self.assertEqual(_materiality_threshold(0), Decimal("0.5"))
+        self.assertEqual(half_unit_paise(2), Decimal("0.5"))
+        self.assertEqual(half_unit_paise(0), Decimal("50"))
 
 
 class ReconciliationTest(unittest.TestCase):
@@ -107,16 +105,34 @@ class ReconciliationTest(unittest.TestCase):
 
         package, scope = _load_run()
         recon = build_reconciliation(package, scope)
-        stages = {s["Stage"]: s["Count"] for s in recon["stages"]}
+        stats = recon["stats"]
         parts = (
-            stages["Pair-comparison checks"]
-            + stages["Table-level checks"]
-            + stages["Workbook checks"]
-            + stages.get("Other checks", 0)
+            stats["pair_results"]
+            + stats["table_results"]
+            + stats["workbook_results"]
         )
         self.assertEqual(
-            parts, stages["Total check results"],
-            f"stages {stages} do not reconcile",
+            parts, stats["real_checks"],
+            f"real checks do not reconcile: {stats}",
+        )
+        self.assertEqual(
+            stats["real_checks"] + stats["gap_count"],
+            stats["results_total"],
+            "real + coverage gaps must equal total results",
+        )
+
+    def test_deviation_brief_counts_match_db(self) -> None:
+        from dpr_trace.deviation import analyze_deviation
+
+        package, scope = _load_run()
+        analysis = analyze_deviation(package, scope)
+        systemic = sum(1 for g in analysis["groups"] if g["count"] >= 2)
+        covered = sum(g["count"] for g in analysis["groups"] if g["count"] >= 2)
+        self.assertIn(
+            f"{systemic} systemic pattern(s) cover {covered} of "
+            f"{len(package['findings'])}",
+            analysis["brief"],
+            "brief numbers must equal the computed group sums",
         )
 
     def test_absence_proof_queries_counterpart(self) -> None:
@@ -157,6 +173,39 @@ class DeviationGroupingTest(unittest.TestCase):
             )
             self.assertIn(group["priority"], {"P1", "P2", "P3"})
             self.assertTrue(group["fix_text"])
+
+    def test_internal_conflict_detected_generically(self) -> None:
+        from dpr_trace.deviation import analyze_deviation
+
+        package, scope = _load_run()
+        analysis = analyze_deviation(package, scope)
+        internals = [
+            c
+            for g in analysis["groups"]
+            for c in g["internal_conflicts"]
+        ]
+        for conflict in internals:
+            self.assertNotEqual(
+                conflict["declared_total"], conflict["detail_count"],
+                "an internal conflict must be a real declared-vs-detail gap",
+            )
+            self.assertTrue(conflict["role"])
+
+    def test_fix_preview_present_for_findings(self) -> None:
+        from dpr_trace.deviation import analyze_deviation
+
+        package, scope = _load_run()
+        analysis = analyze_deviation(package, scope)
+        previews = [
+            row
+            for g in analysis["groups"]
+            for row in g["fix_preview"]
+        ]
+        if package["findings"]:
+            self.assertTrue(previews, "findings must produce fix previews")
+        for row in previews:
+            self.assertTrue(row["Location"])
+            self.assertTrue(row["Proposed"])
 
     def test_agent_tools_are_read_only(self) -> None:
         from dpr_trace.llm.agent import DeviationAgent

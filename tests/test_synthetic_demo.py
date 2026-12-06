@@ -123,10 +123,10 @@ class SyntheticDemoTest(unittest.TestCase):
                 self.assertEqual(
                     {item.label: item.value for item in app.metric},
                     {
-                        "Checks recorded": "9",
+                        "Checks recorded": "7",
                         "Pass": "4",
                         "Findings": "3",
-                        "Not assessed": "2",
+                        "Not assessed": "0",
                     },
                 )
                 self.assertTrue({

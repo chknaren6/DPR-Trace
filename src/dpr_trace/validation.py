@@ -478,15 +478,30 @@ def _check_boq_row(
 
     from decimal import Decimal, ROUND_HALF_UP
 
+    from dpr_trace.money import (  # noqa: PLC0415
+        format_inr,
+        multiply_to_paise,
+        to_paise,
+    )
+
     quantum = Decimal(1).scaleb(-int(row.rounding_places or 0))
     calculated = (row.quantity * row.rate).quantize(quantum, rounding=ROUND_HALF_UP)
     displayed_amount = row.amount.quantize(quantum, rounding=ROUND_HALF_UP)
+    calculated_paise = multiply_to_paise(row.quantity, row.rate)
+    stated_paise = to_paise(row.amount)
+    delta_paise = abs(calculated_paise - stated_paise)
     details.update({
         "quantity": str(row.quantity),
         "rate": str(row.rate),
         "calculated_amount": str(calculated),
         "source_amount": str(displayed_amount),
         "amount_delta": str(abs(calculated - displayed_amount)),
+        "calculated_paise": calculated_paise,
+        "stated_paise": stated_paise,
+        "delta_paise": delta_paise,
+        "calculated_inr": format_inr(calculated_paise),
+        "stated_inr": format_inr(stated_paise),
+        "delta_inr": format_inr(delta_paise),
     })
     outcome = CheckOutcome.PASS if calculated == displayed_amount else CheckOutcome.FINDING
     return CheckRunResult(

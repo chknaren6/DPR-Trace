@@ -24,6 +24,7 @@ from dpr_trace.deviation import analyze_deviation
 from dpr_trace.llm.agent import DeviationAgent
 from dpr_trace.provenance import source_file_from_bytes
 from dpr_trace.reconciliation import absence_proof, build_reconciliation
+from dpr_trace.stats import run_stats
 from dpr_trace import viz
 from dpr_trace.storage import (
     list_recent_runs,
@@ -765,7 +766,7 @@ def _render_run(
     with copilot_tab:
         _render_copilot_tab(results, findings, evidence_by_id, result_by_id, source_by_id)
     with package_tab:
-        _render_package_tab(package, manifest_by_hash)
+        _render_package_tab(package, manifest_by_hash, scope_manifest)
     with portfolio_tab:
         _render_portfolio_tab()
 
@@ -811,11 +812,20 @@ def _render_deviation_tab(package: dict, scope_manifest: dict) -> None:
     patterns_col, score_col = st.columns([1.15, 0.85], gap="large")
     with patterns_col:
         st.markdown("**Systemic patterns**")
-        for group in analysis["groups"]:
+        for index, group in enumerate(analysis["groups"]):
             chips = "".join(
                 _cite_chip(fid) for fid in group["finding_ids"]
             )
             sev = "/".join(group["severities"])
+            internal_note = ""
+            for conflict in group["internal_conflicts"]:
+                internal_note += (
+                    '<div class="dpr-finding-body"><b>Internal contradiction '
+                    "in one document:</b> "
+                    f"{_escape_html(str(conflict['declared_display']))} declares "
+                    f"{conflict['declared_total']} but its own detail rows "
+                    f"count {conflict['detail_count']}.</div>"
+                )
             st.markdown(
                 f'<div class="dpr-finding">'
                 f'<div class="dpr-finding-head">'
@@ -823,13 +833,27 @@ def _render_deviation_tab(package: dict, scope_manifest: dict) -> None:
                 f"<b>{_escape_html(group['label'])}</b> — {group['count']} finding(s)"
                 f"</div>"
                 f'<div class="dpr-finding-body">{_escape_html(group["example_summary"])}</div>'
-                f'<div class="dpr-finding-body"><b>Fix:</b> {_escape_html(group["fix_text"])}</div>'
+                + internal_note
+                + f'<div class="dpr-finding-body"><b>Fix:</b> {_escape_html(group["fix_text"])}</div>'
                 f'<div class="dpr-finding-body"><b>So what:</b> {_escape_html(group["impact_line"])}</div>'
                 f'<div class="dpr-finding-meta">rules {", ".join(group["rules"])} · '
                 f"severity {sev} · findings {chips}</div>"
                 f"</div>",
                 unsafe_allow_html=True,
             )
+            if group["fix_preview"]:
+                with st.expander(
+                    f"Fix preview — {group['label']}", expanded=False
+                ):
+                    st.caption(
+                        "Before/after computed from cited evidence. Where two "
+                        "values disagree both options are shown — the tool "
+                        "never picks the governing document."
+                    )
+                    st.dataframe(
+                        pd.DataFrame(group["fix_preview"]),
+                        width="stretch", hide_index=True,
+                    )
     with score_col:
         st.markdown("**Concentration score**")
         score = analysis["score"]
@@ -877,18 +901,25 @@ def _render_deviation_tab(package: dict, scope_manifest: dict) -> None:
         width="stretch",
         hide_index=True,
     )
-    with st.expander("Clause retrieval — R-CODE-01 remains ABSTAINED"):
+    with st.expander("Clause lookup — R-CODE-01 remains ABSTAINED"):
         clause_path = PROJECT_DIR / "clauses" / "irc_sample_20.json"
-        st.caption(
-            "No exact clause text with version exists in the cited sources, so "
-            "the clause check cannot confirm or fail compliance. The retrieved "
-            "entries below are publication metadata for the officer — they "
-            "activate the retrieval path without faking a verdict."
-        )
         if not clause_path.exists():
+            st.caption(
+                "Keyword lookup over a curated corpus, not semantic RAG. "
+                "No clause corpus is loaded — the retrieval path is ready "
+                "but the corpus is absent."
+            )
             st.info("No clause corpus loaded — retrieval path ready, corpus absent.")
         else:
             corpus = json.loads(clause_path.read_text(encoding="utf-8"))
+            st.caption(
+                "Keyword lookup over a curated corpus, not semantic RAG — "
+                f"{len(corpus.get('clauses', []))} clauses matched on "
+                "impact-type keywords. No exact clause text with version "
+                "exists in the cited sources, so the clause check cannot "
+                "confirm or fail compliance; entries are publication "
+                "metadata for the officer."
+            )
             query_tokens = {
                 token
                 for group in analysis["groups"]
@@ -1015,31 +1046,39 @@ def _render_drawing_scan_tab() -> None:
         )
     st.image(scan.image_png, caption=f"Page {page_number} — orange = dimension-like text, green = text region, red = graphic-only region")
     with st.expander("OCR this page (experimental, quality-gated LOW)"):
-        st.caption(
-            "Reads the rendered page with Tesseract if available. OCR text is "
-            "provisional: it is stored at quality LOW and cannot confirm any "
-            "value until an officer accepts it."
-        )
-        if st.button("Run OCR on this page", key="drawing_ocr_button"):
-            import tempfile  # noqa: PLC0415
+        from dpr_trace.ocr import ocr_available, ocr_crop  # noqa: PLC0415
 
-            from dpr_trace.ocr import ocr_crop  # noqa: PLC0415
+        available, availability_reason = ocr_available()
+        if not available:
+            st.info(
+                f"OCR not installed on this machine — {availability_reason}. "
+                "Install Tesseract to enable; the stub abstains honestly "
+                "rather than guessing."
+            )
+        else:
+            st.caption(
+                "Reads the rendered page with Tesseract. OCR text is "
+                "provisional: it is stored at quality LOW and cannot confirm "
+                "any value until an officer accepts it."
+            )
+            if st.button("Run OCR on this page", key="drawing_ocr_button"):
+                import tempfile  # noqa: PLC0415
 
-            with tempfile.NamedTemporaryFile(suffix=".png", delete=True) as tmp:
-                tmp.write(scan.image_png)
-                tmp.flush()
-                result = ocr_crop(tmp.name)
-            if result["status"] == "OCR_COMPLETE":
-                st.warning(f"NOT ASSESSED — {result['reason']}")
-                st.write(
-                    f"Confidence: {result['confidence']} · "
-                    f"quality: {result['quality']} (provisional)"
-                )
-                st.text_area(
-                    "OCR text (unverified)", result["text"], height=140
-                )
-            else:
-                st.info(f"NOT ASSESSED — {result['reason']}")
+                with tempfile.NamedTemporaryFile(suffix=".png", delete=True) as tmp:
+                    tmp.write(scan.image_png)
+                    tmp.flush()
+                    result = ocr_crop(tmp.name)
+                if result["status"] == "OCR_COMPLETE":
+                    st.warning(f"NOT ASSESSED — {result['reason']}")
+                    st.write(
+                        f"Confidence: {result['confidence']} · "
+                        f"quality: {result['quality']} (provisional)"
+                    )
+                    st.text_area(
+                        "OCR text (unverified)", result["text"], height=140
+                    )
+                else:
+                    st.info(f"NOT ASSESSED — {result['reason']}")
     if stats["dimension_strings"]:
         st.subheader("Dimension-like annotations detected")
         st.caption("Cited from the embedded text layer; not independently verified.")
@@ -1105,11 +1144,21 @@ def _render_overview(
     total_results: int | None = None,
 ) -> None:
     st.caption("Coverage is reported per check result. Not assessed means the check lacked its required inputs.")
+    stats = run_stats(package, scope_manifest)
     metrics = st.columns(4)
-    metrics[0].metric("Checks recorded", len(results))
-    metrics[1].metric("Pass", counts["PASS"])
-    metrics[2].metric("Findings", counts["FINDING"])
-    metrics[3].metric("Not assessed", counts["NOT_ASSESSED"])
+    metrics[0].metric("Checks recorded", stats["real_checks"])
+    metrics[1].metric("Pass", stats["pass"])
+    metrics[2].metric("Findings", stats["finding"])
+    metrics[3].metric("Not assessed", stats["not_assessed"])
+    if stats["coverage_gaps"]:
+        st.caption(
+            f"+ {stats['gap_count']} coverage gap(s) reported separately, "
+            "not counted as checks — a required corpus was absent: "
+            + "; ".join(
+                f"{gap['check_id']} ({gap['reason']})"
+                for gap in stats["coverage_gaps"]
+            )
+        )
     st.markdown(
         '<div class="dpr-legend">'
         '<span><span class="dot dot-pass"></span><b>PASS</b> — both cited values agree</span>'
@@ -1198,7 +1247,7 @@ def _render_overview(
             status = (
                 f"found {proof['occurrences_in_counterpart']} row(s) — not absent"
                 if proof["occurrences_in_counterpart"]
-                else "0 occurrences — genuinely absent"
+                else "0 occurrences in anchored scope"
             )
             absence_rows.append({
                 "Missing record": proof["value"],
@@ -1218,8 +1267,10 @@ def _render_overview(
                 pd.DataFrame(absence_rows), width="stretch", hide_index=True
             )
             st.caption(
-                "Each counterpart segment was extracted row-by-row; a record is "
-                "declared absent only after its value fails to occur there."
+                "Absence is relative to the anchored scope: every compared "
+                "segment was extracted row-by-row before a record is called "
+                "absent, and pages outside the configured segments were not "
+                "searched. We show the search, not just the gap."
             )
 
     st.subheader("Results")
@@ -1590,6 +1641,57 @@ def _render_findings_tab(
                     content_by_source,
                 )
 
+    details = result.get("details") or {}
+    declared = details.get("declared") or []
+    detail_counts = details.get("detail_counts_by_role") or {}
+    internal_conflicts = [
+        d for d in declared
+        if d.get("role") in detail_counts
+        and d.get("declared_total") is not None
+        and int(d["declared_total"]) != int(detail_counts[d["role"]])
+    ]
+    if declared and detail_counts:
+        st.markdown("#### Declared totals vs the pipeline's own row counts")
+        st.caption(
+            "Each card is one count statement or one detail-table row count "
+            "from the same run — all cited, none interpreted."
+        )
+        count_columns = st.columns(len(declared) + len(detail_counts))
+        for index, entry in enumerate(declared):
+            with count_columns[index]:
+                conflict = entry in internal_conflicts
+                st.markdown(
+                    '<div class="dpr-finding"'
+                    + (
+                        ' style="border-left-color: var(--dpr-finding)">'
+                        if conflict else '>'
+                    )
+                    + f"<b>{_escape_html(entry.get('display_name', '?'))}</b>"
+                    f'<div class="dpr-finding-body">declares '
+                    f"<b>{entry.get('declared_total')}</b></div>"
+                    f'<div class="dpr-finding-meta">'
+                    f"{_cite_chip(f'p.{entry.get('page')}')}"
+                    f"{_cite_chip(entry.get('role') or '?')}</div></div>",
+                    unsafe_allow_html=True,
+                )
+                if conflict:
+                    st.warning(
+                        f"Internal contradiction: declares "
+                        f"{entry['declared_total']} but its own detail rows "
+                        f"count {detail_counts[entry['role']]}."
+                    )
+        for index, (table_id, detail_count) in enumerate(detail_counts.items()):
+            with count_columns[len(declared) + index]:
+                st.markdown(
+                    f'<div class="dpr-finding">'
+                    f"<b>Detail rows: {_escape_html(table_id)}</b>"
+                    f'<div class="dpr-finding-body">extracted '
+                    f"<b>{detail_count}</b> rows</div>"
+                    f'<div class="dpr-finding-meta">'
+                    f"{_cite_chip('pipeline row count')}</div></div>",
+                    unsafe_allow_html=True,
+                )
+
     with st.expander("Rule and comparison record"):
         st.json({
             "rule_id": result["rule_id"],
@@ -1638,6 +1740,7 @@ def _render_findings_tab(
 def _render_package_tab(
     package: dict,
     manifest_by_hash: set[str],
+    scope_manifest: dict,
 ) -> None:
     st.caption(
         "Self-contained, versioned output for review. It is not an NHAI system integration or ingestion contract."
@@ -1683,6 +1786,65 @@ def _render_package_tab(
             )
         except Exception as exc:
             st.warning(f"PDF export is unavailable: {exc}")
+
+    st.subheader("Demo proof pack")
+    st.caption(
+        "Submission bundle: the schema-validated package, the canonical "
+        "run statistics (single source of truth for every number) and a "
+        "human-readable counts sheet — all generated from the ledger."
+    )
+    stats = run_stats(package, scope_manifest)
+    proof = _build_proof_pack(package, stats)
+    st.download_button(
+        "Export demo proof pack",
+        data=proof,
+        file_name=f"dpr-trace-proof-{package['run']['run_id']}.zip",
+        mime="application/zip",
+        width="stretch",
+    )
+
+
+def _build_proof_pack(package: dict, stats: dict) -> bytes:
+    """ZIP: package JSON + canonical stats + counts sheet, all from DB."""
+    import io  # noqa: PLC0415
+    import zipfile  # noqa: PLC0415
+
+    counts_md = "\n".join(
+        [
+            "# Run counts — generated from the run ledger, not typed",
+            "",
+            f"- run_id: `{stats['run_id']}`",
+            f"- real checks (values compared): {stats['real_checks']}",
+            f"- coverage gaps (corpus absent, not checks): {stats['gap_count']}",
+            f"- PASS: {stats['pass']}",
+            f"- FINDING: {stats['finding']}",
+            f"- NOT_ASSESSED (real checks): {stats['not_assessed']}",
+            f"- findings: {stats['findings_total']}",
+            f"- evidence records: {stats['evidence_records']}",
+            f"- structure rows: {stats['structure_rows']}",
+            f"- rows in compared segments: {stats['rows_in_compared_segments']}",
+            f"- workbook cells: {stats['workbook_cells']}",
+            f"- pair / table / workbook results: {stats['pair_results']} / "
+            f"{stats['table_results']} / {stats['workbook_results']}",
+            "",
+            "Coverage gaps:",
+            *(
+                f"- {g['check_id']} — {g['reason']}"
+                for g in stats["coverage_gaps"]
+            ),
+            "",
+            f"profile: {json.dumps(stats['profile'])}",
+        ]
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            "review_package.json",
+            json.dumps(package, indent=2, ensure_ascii=False),
+        )
+        zf.writestr("run_stats.json", json.dumps(stats, indent=2, default=str))
+        zf.writestr("counts.md", counts_md)
+    return buffer.getvalue()
 
 
 def _finding_label(finding: dict, result: dict, evidence_by_id: dict) -> str:

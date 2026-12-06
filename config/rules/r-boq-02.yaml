@@ -1,6 +1,17 @@
 rule_id: R-BOQ-02
 version: 1.0.0
 severity_policy_version: severity-policy-prototype-v2.0
+# Money is computed in integer paise. Final amounts round half-up to the
+# nearest paise (standard Indian accounting rounding); intermediate
+# products keep full Decimal precision.
+money_unit: paise
+rounding: ROUND_HALF_UP
+displayed_precision_source: amount_cell_number_format
+# Prototype-owned, arbitrary — NOT an NHAI threshold. A stated-total
+# delta at or below this cap is reported as Minor (a rounding-scale
+# inconsistency for officer confirmation); above it, Major. The officer
+# may change this value in config; it is not principled, only bounded.
+materiality_cap_paise: 100
 stated_total_labels:
   - "total rs."
   - "total"

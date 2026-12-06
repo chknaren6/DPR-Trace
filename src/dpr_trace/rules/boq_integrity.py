@@ -31,21 +31,16 @@ from dpr_trace.models import (
     SourceFile,
 )
 from dpr_trace.adapters.excel_boq import _number_format_places
+from dpr_trace.money import (
+    format_inr,
+    half_unit_paise,
+    to_paise,
+)
 from dpr_trace.provenance import sha256_bytes
 from dpr_trace.rules.severity_policy import (
-    STATED_TOTAL_MINOR_DELTA_CAP,
     boq_arithmetic_severity,
     stated_total_severity,
 )
-
-
-def _materiality_threshold(displayed_decimals: int | None) -> Decimal:
-    """Half of the last displayed digit — the largest delta that can be pure
-    display rounding. Unknown precision yields zero tolerance (any nonzero
-    delta is reported)."""
-    if displayed_decimals is None:
-        return Decimal(0)
-    return Decimal("0.5").scaleb(-displayed_decimals)
 
 
 RULE_ID = "R-BOQ-02"
@@ -202,10 +197,11 @@ def assess_boq_integrity(
         return BoqIntegrityOutcome(tuple(results), tuple(findings), ())
 
     row_number, cell, stated_total = stated
-    computed = sum(
-        (row.amount for row in extraction.rows if row.amount is not None),
-        Decimal(0),
+    # Integer-paise arithmetic — the sum cannot drift a paise.
+    computed_paise = sum(
+        to_paise(row.amount) for row in extraction.rows if row.amount is not None
     )
+    computed = Decimal(computed_paise) / Decimal(100)
     raw_value = str(cell.value)
     evidence = Evidence(
         evidence_id=f"ev_{sha256_bytes(f'{boq_source.file_hash}|{extraction.sheet_name}|{cell.coordinate}|{raw_value}'.encode())[:24]}",
@@ -238,39 +234,37 @@ def assess_boq_integrity(
             (evidence.evidence_id,), details,
             not_assessed_reason="STATED_TOTAL_NORMALIZATION_FAILED",
         ))
-    elif stated_total == computed:
-        results.append(_integrity_result(
-            run, rule_id, rule_version, CheckOutcome.PASS,
-            (
-                f"Stated total {cell.coordinate} = {stated_total} equals the "
-                f"sum of {details['item_rows_summed']} item amounts."
-            ),
-            (evidence.evidence_id,) + tuple(
-                item.evidence_id for row in extraction.rows for item in row.evidence
-            ),
-            details,
-        ))
     else:
-        delta = stated_total - computed
-        abs_delta = abs(delta)
+        stated_paise = to_paise(stated_total)
+        delta_paise = stated_paise - computed_paise
+        abs_delta_paise = abs(delta_paise)
         displayed_decimals = _number_format_places(cell.number_format)
-        threshold = _materiality_threshold(displayed_decimals)
-        details["delta"] = str(delta)
-        details["displayed_decimals"] = displayed_decimals
-        details["materiality_threshold"] = str(threshold)
-        details["minor_delta_cap"] = str(STATED_TOTAL_MINOR_DELTA_CAP)
-        if abs_delta <= threshold:
+        half_unit = half_unit_paise(displayed_decimals)
+        cap_paise = int(rule_config.get("materiality_cap_paise", 0))
+        details.update({
+            "computed_paise": computed_paise,
+            "stated_paise": stated_paise,
+            "delta_paise": delta_paise,
+            "computed_inr": format_inr(computed_paise),
+            "stated_inr": format_inr(stated_paise),
+            "delta_inr": format_inr(abs_delta_paise),
+            "displayed_decimals": displayed_decimals,
+            "half_unit_paise": str(half_unit),
+            "materiality_cap_paise": cap_paise,
+        })
+        if abs_delta_paise == 0 or Decimal(abs_delta_paise) <= half_unit:
             details["materiality_note"] = (
-                f"Delta {abs_delta} is within half the last displayed digit "
-                f"({threshold} at {displayed_decimals} decimals) — consistent "
-                "with display rounding; no action."
+                f"Delta {abs_delta_paise} paise is within half the last "
+                f"displayed digit ({half_unit} paise at {displayed_decimals} "
+                "decimals) — consistent with display rounding; no action."
             )
             results.append(_integrity_result(
                 run, rule_id, rule_version, CheckOutcome.PASS,
                 (
-                    f"Stated total {cell.coordinate} = {stated_total} differs from "
-                    f"the item-amount sum {computed} by {delta} — within displayed "
-                    "precision, no action."
+                    f"Stated total {cell.coordinate} = "
+                    f"{format_inr(stated_paise)} matches the item-amount sum "
+                    f"within displayed precision (delta {abs_delta_paise} "
+                    "paise)."
                 ),
                 (evidence.evidence_id,) + tuple(
                     item.evidence_id for row in extraction.rows for item in row.evidence
@@ -280,27 +274,27 @@ def assess_boq_integrity(
             return BoqIntegrityOutcome(
                 tuple(results), tuple(findings), tuple(evidence_records)
             )
-        severity = stated_total_severity(abs_delta)
+        severity = stated_total_severity(abs_delta_paise, cap_paise)
         if severity == "Minor":
             details["materiality_note"] = (
-                f"Delta {abs_delta} exceeds the displayed-precision bound "
-                f"{threshold} but is at or below the minor-delta cap "
-                f"{STATED_TOTAL_MINOR_DELTA_CAP} — a rounding-scale "
-                "inconsistency the officer should confirm, not a cost error."
+                f"Delta {abs_delta_paise} paise ({format_inr(abs_delta_paise)}) "
+                f"exceeds the displayed-precision bound {half_unit} paise but "
+                f"is at or below the configured minor-delta cap {cap_paise} "
+                "paise — a rounding-scale inconsistency the officer should "
+                "confirm, not a cost error."
             )
         else:
             details["materiality_note"] = (
-                f"Delta {abs_delta} exceeds both the displayed-precision bound "
-                f"{threshold} and the minor-delta cap "
-                f"{STATED_TOTAL_MINOR_DELTA_CAP} — the stated total is "
-                "inconsistent with the item amounts."
+                f"Delta {abs_delta_paise} paise ({format_inr(abs_delta_paise)}) "
+                f"exceeds the configured minor-delta cap {cap_paise} paise — "
+                "the stated total is inconsistent with the item amounts."
             )
         result = _integrity_result(
             run, rule_id, rule_version, CheckOutcome.FINDING,
             (
-                f"Stated total {cell.coordinate} = {stated_total} differs from "
-                f"the sum of item amounts {computed} by {delta} "
-                f"({severity.lower()} materiality)."
+                f"Stated total {cell.coordinate} = {format_inr(stated_paise)} "
+                f"differs from the item-amount sum {format_inr(computed_paise)} "
+                f"by {abs_delta_paise} paise ({severity.lower()} materiality)."
             ),
             (evidence.evidence_id,), details,
         )

@@ -12,18 +12,30 @@ from pathlib import Path
 from typing import Any
 
 
+def ocr_available() -> tuple[bool, str]:
+    """Report whether the OCR path can run on this machine."""
+    try:
+        import pytesseract  # noqa: PLC0415, F401
+    except ImportError:
+        return False, "pytesseract is not installed in this environment"
+    if not shutil.which("tesseract"):
+        return False, "tesseract binary not found on PATH"
+    return True, "tesseract available"
+
+
 def ocr_crop(image_path: str | Path) -> dict[str, Any]:
     """OCR a drawing crop. Returns text + confidence, or an abstention."""
-    try:
-        import pytesseract  # noqa: PLC0415
-    except ImportError:
+    available, reason = ocr_available()
+    if not available:
         return {
             "status": "NOT_ASSESSED",
-            "reason": "pytesseract is not installed in this environment",
+            "reason": reason,
             "text": None,
             "confidence": None,
             "quality": "LOW",
         }
+    import pytesseract  # noqa: PLC0415
+
     if not shutil.which("tesseract"):
         return {
             "status": "NOT_ASSESSED",
