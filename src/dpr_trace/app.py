@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from dpr_trace.env import load_env
 from dpr_trace.configuration import (
     load_boq_rule,
     load_validation_configuration,
@@ -36,6 +37,7 @@ from dpr_trace.storage import (
 from dpr_trace.validation import run_configured_validation
 
 
+load_env()  # .env can supply DPR_TRACE_PROJECT + LLM keys
 PROJECT_DIR = Path(os.environ.get("DPR_TRACE_PROJECT", ".")).resolve()
 DATABASE_PATH = PROJECT_DIR / ".dpr_trace" / "dpr_trace.sqlite"
 SOURCE_MANIFEST_PATH = PROJECT_DIR / "data/manifest.json"

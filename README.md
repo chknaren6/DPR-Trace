@@ -41,7 +41,7 @@ The 2 coverage gaps are code-compliance and checklist checks that abstain with d
 
 ## Workbench
 
-Streamlit app with eight views: **Overview** (counts, reconciliation, run profile, EDA charts), **Explore evidence** (search, filters, cited PDF crops), **Deviation Intelligence** (deterministic finding grouping, executive brief, fix previews — LLM narration optional via `OPENAI_API_KEY`), **Drawing scan** (OpenCV/text-layer region detection on any drawing page — detection aid only), **Copilot** (citation-only Q&A over run data; answers "not in evidence" rather than guessing), **Officer review** (draft observations, persisted decisions), **Export package** (JSON/PDF + demo proof pack ZIP), **Portfolio** (batch run comparison).
+Streamlit app with eight views: **Overview** (counts, reconciliation, run profile, EDA charts), **Explore evidence** (search, filters, cited PDF crops), **Deviation Intelligence** (deterministic finding grouping, executive brief, fix previews — optional LLM narration via `.env`), **Drawing scan** (OpenCV/text-layer region detection on any drawing page — detection aid only), **Copilot** (citation-only Q&A over run data; answers "not in evidence" rather than guessing), **Officer review** (draft observations, persisted decisions), **Export package** (JSON/PDF + demo proof pack ZIP), **Portfolio** (batch run comparison).
 
 ## Run locally
 
@@ -56,6 +56,22 @@ streamlit run src/dpr_trace/app.py
 ```
 
 `prepare_sample.py` extracts only hash-listed files. `validate_run.py` writes `runs/<run_id>/review_package.{json,pdf}` plus the SQLite ledger. Set `DPR_TRACE_PROJECT=/path/to/project` to run the app against a different project directory without relaunching elsewhere.
+
+## Configuration (`.env`)
+
+Copy `.env.example` to `.env` — it is gitignored, and real environment
+variables always win. Everything is optional; with none set, the app is
+fully deterministic.
+
+- `DPR_TRACE_PROJECT` — project directory containing `data/` + `config/` (default `.`).
+- `LLM_PROVIDER` — `deterministic` | `gemini` | `openai` | `ollama`. Unset = auto: `GEMINI_API_KEY` wins, then `OPENAI_API_KEY`, else deterministic.
+- `GEMINI_API_KEY` (+ optional `GEMINI_MODEL`, default `gemini-2.0-flash`) — narrates via Google's OpenAI-compatible endpoint.
+- `OPENAI_API_KEY` (+ optional `LLM_MODEL`, default `gpt-4o-mini`).
+- `OLLAMA_HOST` / `OLLAMA_MODEL` — local narration, no key needed.
+
+LLMs only ever **rephrase** computed results — the evidence verifier
+rejects any narrated claim (chainage, finding ID, table, count) not in the
+run package, and the UI badge always says which provider wrote the text.
 
 ## Batch mode and onboarding
 
@@ -86,12 +102,21 @@ Local prototype deployment bound to loopback; SQLite state persists in a volume.
 ## Verification
 
 ```bash
-PYTHONPATH=src python -m unittest discover -s tests -v   # 13 tests
+PYTHONPATH=src python -m unittest discover -s tests -v   # 41 tests
 python -m ruff check src tests scripts
+PYTHONPATH=src python scripts/print_run_stats.py          # reprint run numbers from the persisted package
 ```
 
 A private hand-checked control set (28 chainage fields, 51 BOQ cells) scores 28/28 and 51/51 locally; sample-derived golden files are intentionally excluded from Git under the Hackathon material-use restriction.
 
+## Status
+
+**Done and verified** (all counts from `run_stats()`, reproducible via `scripts/print_run_stats.py`): deterministic pipeline for the NH-753B sample — 145 checks + 2 coverage gaps, 133 PASS / 12 findings; integer-paise BOQ math; deviation grouping with executive brief + fix previews; internal-contradiction detection (declared count vs same-document detail rows); scope-relative absence proofs; batch portfolio comparison against a fully synthetic project; Docker deployment; 41 tests green; ruff clean.
+
+**Known limits, stated honestly**: the two coverage gaps abstain because no clause corpus or officer checklist exists in the sources; LLM narration is configured but unused until a key is set (`Deterministic narration` badge otherwise); OCR abstains when tesseract is not installed; clause lookup is keyword match, not semantic retrieval; absence proofs cover anchored segments only, never the whole document.
+
+**Before submission**: capture the 5 screenshots + 2-minute video listed in `submission_assets/README.md`, export the demo proof pack, and either set `GEMINI_API_KEY`/`OPENAI_API_KEY` for live LLM narration or demo the deterministic layer as-is.
+
 ## Boundaries
 
-No LLM, embeddings or autonomous agent decides any result — assistive surfaces (drawing-region detection, FTS5 search, citation-only copilot, template observation drafting) read run data but cannot confirm identity, set severity or alter outcomes. Not implemented: OCR, full drawing interpretation, IRC/MoRTH clause verification (no clause text in sources — abstains), schedule-to-BOQ quantity reconciliation, live NHAI integration.
+No LLM, embeddings or autonomous agent decides any result — assistive surfaces (drawing-region detection, FTS5 search, citation-only copilot, template observation drafting, optional LLM narration behind the evidence verifier) read run data but cannot confirm identity, set severity or alter outcomes. Not implemented: full drawing interpretation, IRC/MoRTH clause verification (no clause text in sources — abstains), schedule-to-BOQ quantity reconciliation, live NHAI integration.

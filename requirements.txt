@@ -6,3 +6,6 @@ openpyxl>=3.1
 reportlab>=4.0
 PyYAML>=6.0
 jsonschema>=4.20
+plotly>=5.20
+python-dotenv>=1.0
+openai>=1.40  # client for OpenAI + Gemini (OpenAI-compatible endpoint) narration

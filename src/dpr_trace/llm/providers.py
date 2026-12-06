@@ -12,6 +12,39 @@ import json
 import os
 from typing import Any, Protocol
 
+from dpr_trace.env import load_env
+
+_NARRATION_SYSTEM_PROMPT = (
+    "You narrate already-computed validation results for a "
+    "DPR appraisal officer. Rephrase the deterministic draft "
+    "into concise officer prose. You must keep every number, "
+    "chainage, table reference and finding ID identical — "
+    "the verifier rejects any claim not in the evidence."
+)
+
+
+def _openai_compatible_narrate(
+    client: Any, model: str, task: str, context: dict[str, Any]
+) -> str | None:
+    try:
+        completion = client.chat.completions.create(
+            model=model,
+            temperature=0.0,
+            max_tokens=800,
+            messages=[
+                {"role": "system", "content": _NARRATION_SYSTEM_PROMPT},
+                {
+                    "role": "user",
+                    "content": json.dumps(
+                        {"task": task, "context": context}, default=str
+                    ),
+                },
+            ],
+        )
+        return completion.choices[0].message.content
+    except Exception:
+        return None
+
 
 class LLMProvider(Protocol):
     name: str
@@ -44,33 +77,31 @@ class OpenAIProvider:
         self.model = os.environ.get("LLM_MODEL", "gpt-4o-mini")
 
     def narrate(self, task: str, context: dict[str, Any]) -> str | None:
-        try:
-            completion = self._client.chat.completions.create(
-                model=self.model,
-                temperature=0.0,
-                max_tokens=800,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You narrate already-computed validation results for a "
-                            "DPR appraisal officer. Rephrase the deterministic draft "
-                            "into concise officer prose. You must keep every number, "
-                            "chainage, table reference and finding ID identical — "
-                            "the verifier rejects any claim not in the evidence."
-                        ),
-                    },
-                    {
-                        "role": "user",
-                        "content": json.dumps(
-                            {"task": task, "context": context}, default=str
-                        ),
-                    },
-                ],
-            )
-            return completion.choices[0].message.content
-        except Exception:
-            return None
+        return _openai_compatible_narrate(self._client, self.model, task, context)
+
+
+class GeminiProvider:
+    """Gemini narrator via Google's OpenAI-compatible endpoint.
+
+    Key comes from ``GEMINI_API_KEY`` in the environment, never code.
+    """
+
+    name = "gemini"
+    DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+    def __init__(self) -> None:
+        import openai  # noqa: PLC0415
+
+        self._client = openai.OpenAI(
+            api_key=os.environ["GEMINI_API_KEY"],
+            base_url=os.environ.get("GEMINI_BASE_URL", self.DEFAULT_BASE_URL),
+        )
+        self.model = os.environ.get(
+            "LLM_MODEL", os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
+        )
+
+    def narrate(self, task: str, context: dict[str, Any]) -> str | None:
+        return _openai_compatible_narrate(self._client, self.model, task, context)
 
 
 class OllamaProvider:
@@ -112,7 +143,16 @@ def get_provider() -> tuple[LLMProvider, str]:
     Returns (provider, badge). The badge is shown in the UI so the officer
     knows who wrote the narration and that it was verified.
     """
-    choice = os.environ.get("LLM_PROVIDER", "deterministic").casefold()
+    load_env()
+    choice = os.environ.get("LLM_PROVIDER", "").casefold()
+    if not choice:
+        # Auto-select when a key is present; deterministic otherwise.
+        if os.environ.get("GEMINI_API_KEY"):
+            choice = "gemini"
+        elif os.environ.get("OPENAI_API_KEY"):
+            choice = "openai"
+        else:
+            choice = "deterministic"
     if choice == "openai" and os.environ.get("OPENAI_API_KEY"):
         try:
             provider = OpenAIProvider()
@@ -121,6 +161,15 @@ def get_provider() -> tuple[LLMProvider, str]:
             return (
                 DeterministicProvider(),
                 "Deterministic narration — OpenAI provider failed to initialise",
+            )
+    if choice == "gemini" and os.environ.get("GEMINI_API_KEY"):
+        try:
+            provider = GeminiProvider()
+            return provider, f"LLM narration, verified against evidence · {provider.name} {provider.model}"
+        except Exception:
+            return (
+                DeterministicProvider(),
+                "Deterministic narration — Gemini provider failed to initialise",
             )
     if choice == "ollama":
         try:
@@ -136,5 +185,6 @@ def get_provider() -> tuple[LLMProvider, str]:
         )
     return provider, (
         "Deterministic narration — no LLM key configured. "
-        "Set LLM_PROVIDER=openai + OPENAI_API_KEY to enable LLM narration."
+        "Set LLM_PROVIDER=gemini + GEMINI_API_KEY, or LLM_PROVIDER=openai + "
+        "OPENAI_API_KEY, to enable LLM narration."
     )

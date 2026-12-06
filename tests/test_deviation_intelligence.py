@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import yaml
@@ -218,6 +220,54 @@ class DeviationGroupingTest(unittest.TestCase):
         self.assertEqual(
             sum(coverage["totals"].values()), len(package["check_results"])
         )
+
+
+class ProviderSelectionTest(unittest.TestCase):
+    """get_provider() honours explicit choice, auto-selects on keys, and
+    always falls back to deterministic — never raises."""
+
+    def test_deterministic_when_no_keys(self) -> None:
+        from dpr_trace.llm.providers import DeterministicProvider, get_provider
+
+        for key in ("LLM_PROVIDER", "GEMINI_API_KEY", "OPENAI_API_KEY"):
+            os.environ.pop(key, None)
+        provider, badge = get_provider()
+        self.assertIsInstance(provider, DeterministicProvider)
+        self.assertIn("Deterministic", badge)
+
+    def test_gemini_selected_by_provider_choice(self) -> None:
+        from dpr_trace.llm.providers import GeminiProvider, get_provider
+
+        for key in ("GEMINI_API_KEY", "OPENAI_API_KEY"):
+            os.environ.pop(key, None)
+        with unittest.mock.patch.dict(
+            os.environ,
+            {"LLM_PROVIDER": "gemini", "GEMINI_API_KEY": "test-key"},
+        ):
+            provider, badge = get_provider()
+        self.assertIsInstance(provider, GeminiProvider)
+        self.assertIn("gemini", badge)
+
+    def test_auto_select_prefers_gemini_key(self) -> None:
+        from dpr_trace.llm.providers import GeminiProvider, get_provider
+
+        with unittest.mock.patch.dict(
+            os.environ,
+            {"LLM_PROVIDER": "", "GEMINI_API_KEY": "k1", "OPENAI_API_KEY": "k2"},
+        ):
+            provider, _ = get_provider()
+        self.assertIsInstance(provider, GeminiProvider)
+
+    def test_llm_without_key_falls_back_not_raises(self) -> None:
+        from dpr_trace.llm.providers import DeterministicProvider, get_provider
+
+        with unittest.mock.patch.dict(
+            os.environ,
+            {"LLM_PROVIDER": "gemini", "GEMINI_API_KEY": "", "OPENAI_API_KEY": ""},
+        ):
+            provider, badge = get_provider()
+        self.assertIsInstance(provider, DeterministicProvider)
+        self.assertIn("Deterministic", badge)
 
 
 class VizTest(unittest.TestCase):
