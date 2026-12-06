@@ -36,8 +36,14 @@ def verify_narration(
     text: str,
     package: dict[str, Any],
     scope_manifest: dict[str, Any],
+    context: dict[str, Any] | None = None,
 ) -> list[str]:
-    """Return a list of problems; empty list means the narration is clean."""
+    """Return a list of problems; empty list means the narration is clean.
+
+    ``context`` is the same dict the provider received — the authoritative
+    ``deterministic_text`` inside it defines which subset counts (e.g. a
+    group's size) are legitimate; any count absent from it is a fabrication.
+    """
     problems: list[str] = []
     if not text:
         return ["empty narration"]
@@ -69,10 +75,19 @@ def verify_narration(
             problems.append(f"table reference {number} not in configured scope")
 
     actual_findings = len(package["findings"])
+    allowed_counts = {actual_findings}
+    if context:
+        allowed_counts |= {
+            int(count)
+            for count in FINDING_COUNT_RE.findall(
+                str(context.get("deterministic_text") or "")
+            )
+        }
     for count in FINDING_COUNT_RE.findall(text):
-        if int(count) != actual_findings:
+        if int(count) not in allowed_counts:
             problems.append(
-                f"narrated count {count} findings but run has {actual_findings}"
+                f"narrated count {count} findings but run has {actual_findings} "
+                f"(allowed: {sorted(allowed_counts)})"
             )
 
     return problems

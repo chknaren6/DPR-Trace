@@ -84,6 +84,32 @@ class VerifierTest(unittest.TestCase):
         )
         self.assertEqual(clean, [])
 
+    def test_accepts_subset_counts_from_draft_rejects_fabricated(self) -> None:
+        """A group size the draft itself states is legitimate evidence;
+        a count absent from the draft is a fabrication."""
+        from dpr_trace.llm.verifier import verify_narration
+
+        package, scope = _load_run()
+        total = len(package["findings"])
+        context = {
+            "deterministic_text": (
+                f"{total} findings; 3 patterns cover a subset of "
+                f"{total - 1} findings."
+            )
+        }
+        clean = verify_narration(
+            f"{total} findings recorded, of which {total - 1} findings "
+            "fall in three groups.",
+            package,
+            scope,
+            context,
+        )
+        self.assertEqual(clean, [])
+        fabricated = verify_narration(
+            f"{total + 9} findings recorded.", package, scope, context
+        )
+        self.assertTrue(any("count" in p for p in fabricated))
+
 
 class MaterialityTest(unittest.TestCase):
     def test_minor_delta_tier(self) -> None:

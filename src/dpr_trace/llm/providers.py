@@ -17,9 +17,12 @@ from dpr_trace.env import load_env
 _NARRATION_SYSTEM_PROMPT = (
     "You narrate already-computed validation results for a "
     "DPR appraisal officer. Rephrase the deterministic draft "
-    "into concise officer prose. You must keep every number, "
-    "chainage, table reference and finding ID identical — "
-    "the verifier rejects any claim not in the evidence."
+    "into concise officer prose. Rules: (1) keep every number, "
+    "chainage, table reference and finding ID identical to the "
+    "draft — never drop, alter or re-aggregate them; (2) if you "
+    "mention a subset of findings, always keep the total "
+    "alongside it; (3) never invent a number the draft does not "
+    "contain — the verifier rejects any claim not in the evidence."
 )
 
 
@@ -31,12 +34,19 @@ def _openai_compatible_narrate(
             model=model,
             temperature=0.0,
             max_tokens=800,
+            timeout=45,
             messages=[
                 {"role": "system", "content": _NARRATION_SYSTEM_PROMPT},
                 {
                     "role": "user",
-                    "content": json.dumps(
-                        {"task": task, "context": context}, default=str
+                    "content": (
+                        "Authoritative draft (preserve every figure "
+                        "verbatim):\n"
+                        + str(context.get("deterministic_text"))
+                        + "\n\nContext JSON:\n"
+                        + json.dumps(
+                            {"task": task, "context": context}, default=str
+                        )
                     ),
                 },
             ],
@@ -73,7 +83,7 @@ class OpenAIProvider:
     def __init__(self) -> None:
         import openai  # noqa: PLC0415
 
-        self._client = openai.OpenAI()
+        self._client = openai.OpenAI(max_retries=0)
         self.model = os.environ.get("LLM_MODEL", "gpt-4o-mini")
 
     def narrate(self, task: str, context: dict[str, Any]) -> str | None:
@@ -95,9 +105,11 @@ class GeminiProvider:
         self._client = openai.OpenAI(
             api_key=os.environ["GEMINI_API_KEY"],
             base_url=os.environ.get("GEMINI_BASE_URL", self.DEFAULT_BASE_URL),
+            max_retries=0,
         )
         self.model = os.environ.get(
-            "LLM_MODEL", os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
+            "LLM_MODEL",
+            os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         )
 
     def narrate(self, task: str, context: dict[str, Any]) -> str | None:

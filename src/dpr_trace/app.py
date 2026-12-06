@@ -13,6 +13,7 @@ from dpr_trace.env import load_env
 from dpr_trace.configuration import (
     load_boq_rule,
     load_validation_configuration,
+    load_yaml,
     validate_boq_rule,
 )
 from dpr_trace.adapters.pdf_tables import discover_candidate_pages
@@ -773,6 +774,35 @@ def _render_run(
         _render_portfolio_tab()
 
 
+@st.cache_data(show_spinner=False, ttl=3600)
+def _narrated(
+    run_id: str,
+    task: str,
+    deterministic_text: str,
+    context_json: str,
+    provider_key: str,
+) -> dict:
+    """Narrate once per (run, task, provider) — LLM latency must not
+    block every rerender of the tab."""
+    package = load_review_package(DATABASE_PATH, run_id)
+    scope = load_yaml(SCOPE_MANIFEST_PATH)
+    agent = DeviationAgent(package, scope)
+    text, badge, problems = agent.narrate(
+        task, deterministic_text, json.loads(context_json)
+    )
+    return {"text": text, "badge": badge, "problems": problems}
+
+
+def _provider_key() -> str:
+    try:
+        from dpr_trace.llm.providers import get_provider
+
+        provider, _ = get_provider()
+        return f"{provider.name}:{provider.model}"
+    except Exception:
+        return "deterministic:templates"
+
+
 def _render_deviation_tab(package: dict, scope_manifest: dict) -> None:
     st.caption(
         "Findings grouped into systemic patterns, scored by document and "
@@ -781,12 +811,20 @@ def _render_deviation_tab(package: dict, scope_manifest: dict) -> None:
     )
     analysis = analyze_deviation(package, scope_manifest)
     agent = DeviationAgent(package, scope_manifest)
+    run_id = package["run"]["run_id"]
+    provider_key = _provider_key()
 
-    brief_text, brief_badge, _ = agent.narrate(
+    brief = _narrated(
+        run_id,
         "executive_brief",
         analysis["brief"],
-        {"brief": analysis["brief"], "coverage": agent.get_coverage()},
+        json.dumps(
+            {"brief": analysis["brief"], "coverage": agent.get_coverage()},
+            default=str,
+        ),
+        provider_key,
     )
+    brief_text, brief_badge = brief["text"], brief["badge"]
     st.subheader("Executive brief")
     st.markdown(
         f'<div class="dpr-finding" style="border-left-color: var(--dpr-accent)">'
@@ -799,10 +837,20 @@ def _render_deviation_tab(package: dict, scope_manifest: dict) -> None:
         st.info("No findings in this run — nothing to group.")
         return
 
-    verdict_text, verdict_badge, problems = agent.narrate(
+    verdict = _narrated(
+        run_id,
         "verdict",
         analysis["verdict"],
-        {"verdict": analysis["verdict"], "score": analysis["score"]},
+        json.dumps(
+            {"verdict": analysis["verdict"], "score": analysis["score"]},
+            default=str,
+        ),
+        provider_key,
+    )
+    verdict_text, verdict_badge, problems = (
+        verdict["text"],
+        verdict["badge"],
+        verdict["problems"],
     )
     st.subheader("Where this DPR is failing")
     st.markdown(f"**{_escape_html(verdict_text)}**")

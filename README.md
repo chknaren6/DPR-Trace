@@ -65,7 +65,7 @@ fully deterministic.
 
 - `DPR_TRACE_PROJECT` — project directory containing `data/` + `config/` (default `.`).
 - `LLM_PROVIDER` — `deterministic` | `gemini` | `openai` | `ollama`. Unset = auto: `GEMINI_API_KEY` wins, then `OPENAI_API_KEY`, else deterministic.
-- `GEMINI_API_KEY` (+ optional `GEMINI_MODEL`, default `gemini-2.0-flash`) — narrates via Google's OpenAI-compatible endpoint.
+- `GEMINI_API_KEY` (+ optional `GEMINI_MODEL`, default `gemini-3.5-flash-lite`) — narrates via Google's OpenAI-compatible endpoint.
 - `OPENAI_API_KEY` (+ optional `LLM_MODEL`, default `gpt-4o-mini`).
 - `OLLAMA_HOST` / `OLLAMA_MODEL` — local narration, no key needed.
 

@@ -83,7 +83,7 @@ class DeviationAgent:
                 f"{badge} — provider returned nothing, deterministic draft shown",
                 ["provider returned empty narration"],
             )
-        problems = verify_narration(draft, self._package, self._scope)
+        problems = verify_narration(draft, self._package, self._scope, context)
         if problems:
             return (
                 deterministic_text,
