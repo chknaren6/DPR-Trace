@@ -74,6 +74,8 @@ def answer_question(
             "score": score,
             "label": f"{result['rule_id']} · {result['outcome']}",
             "text": result.get("summary", ""),
+            "result_id": result["result_id"],
+            "table_id": (result.get("details") or {}).get("counterpart_table_id"),
             "citations": citations,
         })
     for finding in findings:
@@ -97,6 +99,11 @@ def answer_question(
                 f"{result.get('summary', '') if result else ''} "
                 f"Suggested action: {finding.get('suggested_action')}"
             ).strip(),
+            "finding_id": finding["finding_id"],
+            "result_id": finding["result_id"],
+            "table_id": ((result or {}).get("details") or {}).get(
+                "counterpart_table_id"
+            ),
             "citations": [],
         })
 
