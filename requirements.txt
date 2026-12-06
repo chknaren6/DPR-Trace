@@ -9,5 +9,6 @@ jsonschema>=4.20
 plotly>=5.20
 python-dotenv>=1.0
 openai>=1.40  # client for OpenAI + Gemini (OpenAI-compatible endpoint) narration
+requests>=2.31  # Ollama provider endpoint calls
 pytesseract>=0.3.10  # optional OCR path; abstains when tesseract binary absent
 Pillow>=10.0

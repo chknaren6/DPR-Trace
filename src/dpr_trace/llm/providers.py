@@ -3,7 +3,9 @@
 The deterministic checker decides every result; providers only rephrase
 what was computed. ``get_provider`` picks from environment configuration
 and always falls back to the deterministic narrator, which cannot
-hallucinate because it emits the computed text unchanged.
+hallucinate because it emits the computed text unchanged. Selection or
+runtime failures are recorded via ``env.set_llm_error`` so the UI can
+show why narration is deterministic — never a silent swap.
 """
 
 from __future__ import annotations
@@ -12,7 +14,7 @@ import json
 import os
 from typing import Any, Protocol
 
-from dpr_trace.env import load_env
+from dpr_trace.env import load_env, set_llm_error
 
 _NARRATION_SYSTEM_PROMPT = (
     "You narrate already-computed validation results for a "
@@ -26,8 +28,8 @@ _NARRATION_SYSTEM_PROMPT = (
 )
 
 
-def _openai_compatible_narrate(
-    client: Any, model: str, task: str, context: dict[str, Any]
+def _chat(
+    client: Any, model: str, messages: list[dict[str, str]]
 ) -> str | None:
     try:
         completion = client.chat.completions.create(
@@ -35,25 +37,35 @@ def _openai_compatible_narrate(
             temperature=0.0,
             max_tokens=800,
             timeout=45,
-            messages=[
-                {"role": "system", "content": _NARRATION_SYSTEM_PROMPT},
-                {
-                    "role": "user",
-                    "content": (
-                        "Authoritative draft (preserve every figure "
-                        "verbatim):\n"
-                        + str(context.get("deterministic_text"))
-                        + "\n\nContext JSON:\n"
-                        + json.dumps(
-                            {"task": task, "context": context}, default=str
-                        )
-                    ),
-                },
-            ],
+            messages=messages,
         )
         return completion.choices[0].message.content
     except Exception:
         return None
+
+
+def _openai_compatible_narrate(
+    client: Any, model: str, task: str, context: dict[str, Any]
+) -> str | None:
+    return _chat(
+        client,
+        model,
+        [
+            {"role": "system", "content": _NARRATION_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": (
+                    "Authoritative draft (preserve every figure "
+                    "verbatim):\n"
+                    + str(context.get("deterministic_text"))
+                    + "\n\nContext JSON:\n"
+                    + json.dumps(
+                        {"task": task, "context": context}, default=str
+                    )
+                ),
+            },
+        ],
+    )
 
 
 class LLMProvider(Protocol):
@@ -62,6 +74,14 @@ class LLMProvider(Protocol):
 
     def narrate(self, task: str, context: dict[str, Any]) -> str | None:
         """Return narration text, or None on failure (caller falls back)."""
+        ...
+
+    def complete(self, prompt: str) -> str | None:
+        """Answer one grounded prompt, or None on failure.
+
+        Used by ``llm.narrator`` surfaces that build their own prompt;
+        output still goes through the evidence verifier before display.
+        """
         ...
 
 
@@ -74,6 +94,9 @@ class DeterministicProvider:
     def narrate(self, task: str, context: dict[str, Any]) -> str | None:
         return context.get("deterministic_text")
 
+    def complete(self, prompt: str) -> str | None:
+        return None  # no generative capability — callers use templates
+
 
 class OpenAIProvider:
     """OpenAI chat narrator. Key comes from the environment, never code."""
@@ -83,11 +106,24 @@ class OpenAIProvider:
     def __init__(self) -> None:
         import openai  # noqa: PLC0415
 
-        self._client = openai.OpenAI(max_retries=0)
+        key = os.environ.get("OPENAI_API_KEY")
+        if not key:
+            raise ValueError("OPENAI_API_KEY missing")
+        self._client = openai.OpenAI(api_key=key, max_retries=0)
         self.model = os.environ.get("LLM_MODEL", "gpt-4o-mini")
 
     def narrate(self, task: str, context: dict[str, Any]) -> str | None:
         return _openai_compatible_narrate(self._client, self.model, task, context)
+
+    def complete(self, prompt: str) -> str | None:
+        return _chat(
+            self._client,
+            self.model,
+            [
+                {"role": "system", "content": _NARRATION_SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ],
+        )
 
 
 class GeminiProvider:
@@ -102,8 +138,11 @@ class GeminiProvider:
     def __init__(self) -> None:
         import openai  # noqa: PLC0415
 
+        key = os.environ.get("GEMINI_API_KEY")
+        if not key:
+            raise ValueError("GEMINI_API_KEY missing")
         self._client = openai.OpenAI(
-            api_key=os.environ["GEMINI_API_KEY"],
+            api_key=key,
             base_url=os.environ.get("GEMINI_BASE_URL", self.DEFAULT_BASE_URL),
             max_retries=0,
         )
@@ -115,6 +154,16 @@ class GeminiProvider:
     def narrate(self, task: str, context: dict[str, Any]) -> str | None:
         return _openai_compatible_narrate(self._client, self.model, task, context)
 
+    def complete(self, prompt: str) -> str | None:
+        return _chat(
+            self._client,
+            self.model,
+            [
+                {"role": "system", "content": _NARRATION_SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ],
+        )
+
 
 class OllamaProvider:
     """Local Ollama narrator — same interface, optional."""
@@ -125,7 +174,7 @@ class OllamaProvider:
         self.host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
         self.model = os.environ.get("OLLAMA_MODEL", "llama3.1")
 
-    def narrate(self, task: str, context: dict[str, Any]) -> str | None:
+    def _generate(self, prompt: str) -> str | None:
         try:
             import requests  # noqa: PLC0415
 
@@ -133,13 +182,9 @@ class OllamaProvider:
                 f"{self.host}/api/generate",
                 json={
                     "model": self.model,
-                    "prompt": (
-                        "Narrate these DPR validation results for an officer. Keep "
-                        "every number, chainage, table reference and finding ID "
-                        "identical.\n\n"
-                        + json.dumps({"task": task, "context": context}, default=str)
-                    ),
+                    "prompt": prompt,
                     "stream": False,
+                    "options": {"temperature": 0.0},
                 },
                 timeout=30,
             )
@@ -148,16 +193,36 @@ class OllamaProvider:
         except Exception:
             return None
 
+    def narrate(self, task: str, context: dict[str, Any]) -> str | None:
+        return self._generate(
+            "Narrate these DPR validation results for an officer. Keep "
+            "every number, chainage, table reference and finding ID "
+            "identical.\n\n"
+            + json.dumps({"task": task, "context": context}, default=str)
+        )
+
+    def complete(self, prompt: str) -> str | None:
+        return self._generate(_NARRATION_SYSTEM_PROMPT + "\n\n" + prompt)
+
+
+def _fallback(reason: str) -> tuple[LLMProvider, str]:
+    provider = DeterministicProvider()
+    set_llm_error(reason)
+    return provider, f"Deterministic narration — {reason}"
+
 
 def get_provider() -> tuple[LLMProvider, str]:
     """Pick the narration provider from env; always have a working fallback.
 
     Returns (provider, badge). The badge is shown in the UI so the officer
-    knows who wrote the narration and that it was verified.
+    knows who wrote the narration and that it was verified. This function
+    never raises: any init failure falls back to the deterministic narrator
+    and records the reason via ``env.set_llm_error``.
     """
     load_env()
+    set_llm_error("")
     choice = os.environ.get("LLM_PROVIDER", "").casefold()
-    if not choice:
+    if not choice or choice == "auto":
         # Auto-select when a key is present; deterministic otherwise.
         if os.environ.get("GEMINI_API_KEY"):
             choice = "gemini"
@@ -165,36 +230,31 @@ def get_provider() -> tuple[LLMProvider, str]:
             choice = "openai"
         else:
             choice = "deterministic"
-    if choice == "openai" and os.environ.get("OPENAI_API_KEY"):
+    if choice == "openai":
+        if not os.environ.get("OPENAI_API_KEY"):
+            return _fallback("OPENAI_API_KEY missing")
         try:
             provider = OpenAIProvider()
             return provider, f"LLM narration, verified against evidence · {provider.name} {provider.model}"
-        except Exception:
-            return (
-                DeterministicProvider(),
-                "Deterministic narration — OpenAI provider failed to initialise",
-            )
-    if choice == "gemini" and os.environ.get("GEMINI_API_KEY"):
+        except Exception as exc:
+            return _fallback(f"OpenAI provider failed to initialise ({exc})")
+    if choice == "gemini":
+        if not os.environ.get("GEMINI_API_KEY"):
+            return _fallback("GEMINI_API_KEY missing")
         try:
             provider = GeminiProvider()
             return provider, f"LLM narration, verified against evidence · {provider.name} {provider.model}"
-        except Exception:
-            return (
-                DeterministicProvider(),
-                "Deterministic narration — Gemini provider failed to initialise",
-            )
+        except Exception as exc:
+            return _fallback(f"Gemini provider failed to initialise ({exc})")
     if choice == "ollama":
         try:
             provider = OllamaProvider()
             return provider, f"LLM narration, verified against evidence · {provider.name} {provider.model}"
-        except Exception:
-            pass
+        except Exception as exc:
+            return _fallback(f"Ollama provider failed to initialise ({exc})")
     provider = DeterministicProvider()
     if choice != "deterministic":
-        return provider, (
-            "Deterministic narration — requested provider unavailable; "
-            "drafts blocked rather than guessed"
-        )
+        return _fallback("requested provider unavailable; drafts blocked rather than guessed")
     return provider, (
         "Deterministic narration — no LLM key configured. "
         "Set LLM_PROVIDER=gemini + GEMINI_API_KEY, or LLM_PROVIDER=openai + "

@@ -22,6 +22,7 @@ dependencies = [
   "plotly>=5.20",
   "python-dotenv>=1.0",
   "openai>=1.40",
+  "requests>=2.31",
   "pytesseract>=0.3.10",
   "Pillow>=10.0",
 ]
