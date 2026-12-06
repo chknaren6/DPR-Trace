@@ -83,7 +83,7 @@ def run_project(project: Path) -> dict:
     args = parser.parse_args(argv)
     run_id, json_path, pdf_path, counts = run_from_args(args)
     return {
-        "project": project.name,
+        "project": project.resolve().name,
         "run_id": run_id,
         "counts": counts,
         "package": str(json_path),

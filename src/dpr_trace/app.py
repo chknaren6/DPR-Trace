@@ -658,6 +658,52 @@ def _render_run(
     for result in results:
         counts[result["outcome"]] = counts.get(result["outcome"], 0) + 1
 
+    st.sidebar.subheader("Run filters")
+    filter_rules = st.sidebar.multiselect(
+        "Rules", sorted({r["check_id"] for r in results}), key="flt_rules"
+    )
+    filter_outcomes = st.sidebar.multiselect(
+        "Outcomes", ["PASS", "FINDING", "NOT_ASSESSED"], key="flt_outcomes"
+    )
+    filter_severities = st.sidebar.multiselect(
+        "Severities",
+        sorted({f["severity"] for f in findings}),
+        key="flt_severities",
+    )
+    filters = {
+        "rules": set(filter_rules),
+        "outcomes": set(filter_outcomes),
+        "severities": set(filter_severities),
+    }
+    filtering = any(filters.values())
+    if filtering:
+        st.sidebar.caption("Filtered views show 'Filtered: X of Y' counts.")
+
+    finding_by_result_id = {
+        finding["result_id"]: finding for finding in findings
+    }
+
+    def _result_visible(result: dict) -> bool:
+        if filters["rules"] and result["check_id"] not in filters["rules"]:
+            return False
+        if filters["outcomes"] and result["outcome"] not in filters["outcomes"]:
+            return False
+        if filters["severities"]:
+            finding = finding_by_result_id.get(result["result_id"])
+            if not finding or finding["severity"] not in filters["severities"]:
+                return False
+        return True
+
+    def _finding_visible(finding: dict) -> bool:
+        result = result_by_id.get(finding["result_id"], {})
+        if filters["rules"] and result.get("check_id") not in filters["rules"]:
+            return False
+        if filters["outcomes"] and result.get("outcome") not in filters["outcomes"]:
+            return False
+        if filters["severities"] and finding["severity"] not in filters["severities"]:
+            return False
+        return True
+
     (
         overview_tab,
         evidence_tab,
@@ -675,7 +721,14 @@ def _render_run(
         ]
     )
     with overview_tab:
-        _render_overview(package, results, counts, scope_manifest)
+        _render_overview(
+            package,
+            results,
+            counts,
+            scope_manifest,
+            result_visible=_result_visible if filtering else None,
+            total_results=len(results),
+        )
     with evidence_tab:
         _render_evidence_tab(
             package,
@@ -690,8 +743,15 @@ def _render_run(
     with deviation_tab:
         _render_deviation_tab(package, scope_manifest)
     with review_tab:
+        visible_findings = (
+            [f for f in findings if _finding_visible(f)]
+            if filtering
+            else findings
+        )
+        if filtering:
+            st.caption(f"Filtered: {len(visible_findings)} of {len(findings)} findings")
         _render_findings_tab(
-            findings,
+            visible_findings,
             finding_by_id,
             result_by_id,
             evidence_by_id,
@@ -880,15 +940,25 @@ def _render_portfolio_tab() -> None:
         if isinstance(summaries, dict):
             summaries = summaries.get("projects", [summaries])
         for item in summaries:
-            totals = item.get("totals") or {}
+            if item.get("error"):
+                rows.append({
+                    "Project": item.get("project", "?"),
+                    "Mode": "—", "Run": "—", "Checks": "FAILED",
+                    "PASS": "—", "Findings": "—", "Not assessed": "—",
+                })
+                continue
+            counts = item.get("counts") or {}
+            project_name = item.get("project", "?")
+            marker = PROJECT_DIR / project_name / "SYNTHETIC-ONLY.txt"
+            synthetic = marker.exists() or "synthetic" in project_name.lower()
             rows.append({
-                "Project": item.get("project") or item.get("project_dir") or "?",
-                "Mode": "SYNTHETIC" if item.get("synthetic") else "sample",
+                "Project": project_name,
+                "Mode": "SYNTHETIC" if synthetic else "sample",
                 "Run": str(item.get("run_id", ""))[:12],
-                "Checks": totals.get("check_results", item.get("check_results")),
-                "PASS": totals.get("pass", item.get("pass")),
-                "Findings": item.get("findings", totals.get("findings")),
-                "Not assessed": totals.get("not_assessed"),
+                "Checks": sum(counts.values()) if counts else "—",
+                "PASS": counts.get("PASS", "—"),
+                "Findings": counts.get("FINDING", "—"),
+                "Not assessed": counts.get("NOT_ASSESSED", "—"),
             })
     if not rows:
         st.info(
@@ -1031,6 +1101,8 @@ def _render_overview(
     results: list[dict],
     counts: dict[str, int],
     scope_manifest: dict,
+    result_visible=None,
+    total_results: int | None = None,
 ) -> None:
     st.caption("Coverage is reported per check result. Not assessed means the check lacked its required inputs.")
     metrics = st.columns(4)
@@ -1151,6 +1223,11 @@ def _render_overview(
             )
 
     st.subheader("Results")
+    if result_visible is not None:
+        shown = [r for r in results if result_visible(r)]
+        st.caption(f"Filtered: {len(shown)} of {total_results or len(results)} results")
+    else:
+        shown = results
     finding_by_result = {
         finding["result_id"]: finding for finding in package.get("findings", [])
     }
@@ -1170,7 +1247,7 @@ def _render_overview(
                 "Summary": result["summary"],
                 "Evidence links": len(result.get("evidence_ids", [])),
             }
-            for result in results
+            for result in shown
         ],
         width="stretch",
         hide_index=True,
