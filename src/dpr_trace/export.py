@@ -92,6 +92,48 @@ def write_json_package(package: dict[str, Any], destination: str | Path) -> None
     path.write_text(json.dumps(package, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def build_proof_pack(package: dict[str, Any], stats: dict[str, Any]) -> bytes:
+    """ZIP: package JSON + canonical stats + counts sheet, all from the ledger."""
+    import zipfile
+
+    counts_md = "\n".join(
+        [
+            "# Run counts — generated from the run ledger, not typed",
+            "",
+            f"- run_id: `{stats['run_id']}`",
+            f"- real checks (values compared): {stats['real_checks']}",
+            f"- coverage gaps (corpus absent, not checks): {stats['gap_count']}",
+            f"- PASS: {stats['pass']}",
+            f"- FINDING: {stats['finding']}",
+            f"- NOT_ASSESSED (real checks): {stats['not_assessed']}",
+            f"- findings: {stats['findings_total']}",
+            f"- evidence records: {stats['evidence_records']}",
+            f"- structure rows: {stats['structure_rows']}",
+            f"- rows in compared segments: {stats['rows_in_compared_segments']}",
+            f"- workbook cells: {stats['workbook_cells']}",
+            f"- pair / table / workbook results: {stats['pair_results']} / "
+            f"{stats['table_results']} / {stats['workbook_results']}",
+            "",
+            "Coverage gaps:",
+            *(
+                f"- {g['check_id']} — {g['reason']}"
+                for g in stats["coverage_gaps"]
+            ),
+            "",
+            f"profile: {json.dumps(stats['profile'])}",
+        ]
+    )
+    buffer = BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            "review_package.json",
+            json.dumps(package, indent=2, ensure_ascii=False),
+        )
+        zf.writestr("run_stats.json", json.dumps(stats, indent=2, default=str))
+        zf.writestr("counts.md", counts_md)
+    return buffer.getvalue()
+
+
 def render_review_pdf(package: dict[str, Any]) -> bytes:
     """Render a portable human-readable report without embedding DPR page images."""
     validate_review_package(package)

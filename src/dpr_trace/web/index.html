@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPR Trace — Validation Console</title>
+<link rel="stylesheet" href="/assets/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23d9a852'/><path d='M4 17 L20 17' stroke='%23171207' stroke-width='2'/><path d='M8 17 L8 13 M12 17 L12 10 M16 17 L16 13' stroke='%23171207' stroke-width='2'/></svg>">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <div class="mark">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M3 17 L21 17" stroke="#d9a852" stroke-width="1.9" stroke-linecap="round"/>
+          <path d="M7 17 L7 12.5 M12 17 L12 9 M17 17 L17 12.5" stroke="#d9a852" stroke-width="1.9" stroke-linecap="round"/>
+          <circle cx="12" cy="6" r="1.8" fill="#e8ede9"/>
+        </svg>
+      </div>
+      <div>
+        <div class="name">DPR Trace</div>
+        <div class="tag">Validation Console</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="sec">Workbench</div>
+      <a href="#/dashboard" data-route="dashboard">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Dashboard</a>
+      <a href="#/findings" data-route="findings">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        Findings</a>
+      <a href="#/evidence" data-route="evidence">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        Evidence</a>
+      <a href="#/deviation" data-route="deviation">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>
+        Deviation Intel</a>
+      <a href="#/drawings" data-route="drawings">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7-4-4-7 7v4h4z"/><path d="M5 21h14"/></svg>
+        Drawings</a>
+      <a href="#/copilot" data-route="copilot">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Copilot</a>
+      <div class="sec">Run</div>
+      <a href="#/run" data-route="run">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0-12 4 4m-4-4-4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        New validation</a>
+      <a href="#/export" data-route="export">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+        Export</a>
+      <div class="sec">Reference</div>
+      <a href="/docs.html">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        Methodology &amp; data</a>
+    </nav>
+    <div class="side-foot">
+      <div class="llm-card" id="llm-card">
+        <div class="row"><span class="dot off"></span><span id="llm-mode">Checking LLM…</span></div>
+        <div class="meta" id="llm-meta"></div>
+      </div>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <div class="crumb" id="crumb">DPR Trace <b id="crumb-view"></b></div>
+      <div class="spacer"></div>
+      <div class="runsel">
+        <span class="mono" style="font-size:10.5px;color:var(--faint)">RUN</span>
+        <select id="run-select"></select>
+      </div>
+    </div>
+    <div class="view" id="view"></div>
+  </div>
+</div>
+<script type="module" src="/assets/app.js"></script>
+</body>
+</html>

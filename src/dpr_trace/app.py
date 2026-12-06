@@ -22,7 +22,7 @@ from dpr_trace.configuration import (
     validate_boq_rule,
 )
 from dpr_trace.adapters.pdf_tables import discover_candidate_pages
-from dpr_trace.export import render_review_pdf
+from dpr_trace.export import build_proof_pack, render_review_pdf
 from dpr_trace.extractors.pdf import inspect_pdf, render_evidence_crop
 from dpr_trace.models import Evidence, ReviewStatus, SourceFile
 from dpr_trace.observations import draft_observation
@@ -2013,7 +2013,7 @@ def _render_package_tab(
         "human-readable counts sheet — all generated from the ledger."
     )
     stats = run_stats(package, scope_manifest)
-    proof = _build_proof_pack(package, stats)
+    proof = build_proof_pack(package, stats)
     st.download_button(
         "Export demo proof pack",
         data=proof,
@@ -2021,49 +2021,6 @@ def _render_package_tab(
         mime="application/zip",
         width="stretch",
     )
-
-
-def _build_proof_pack(package: dict, stats: dict) -> bytes:
-    """ZIP: package JSON + canonical stats + counts sheet, all from DB."""
-    import io  # noqa: PLC0415
-    import zipfile  # noqa: PLC0415
-
-    counts_md = "\n".join(
-        [
-            "# Run counts — generated from the run ledger, not typed",
-            "",
-            f"- run_id: `{stats['run_id']}`",
-            f"- real checks (values compared): {stats['real_checks']}",
-            f"- coverage gaps (corpus absent, not checks): {stats['gap_count']}",
-            f"- PASS: {stats['pass']}",
-            f"- FINDING: {stats['finding']}",
-            f"- NOT_ASSESSED (real checks): {stats['not_assessed']}",
-            f"- findings: {stats['findings_total']}",
-            f"- evidence records: {stats['evidence_records']}",
-            f"- structure rows: {stats['structure_rows']}",
-            f"- rows in compared segments: {stats['rows_in_compared_segments']}",
-            f"- workbook cells: {stats['workbook_cells']}",
-            f"- pair / table / workbook results: {stats['pair_results']} / "
-            f"{stats['table_results']} / {stats['workbook_results']}",
-            "",
-            "Coverage gaps:",
-            *(
-                f"- {g['check_id']} — {g['reason']}"
-                for g in stats["coverage_gaps"]
-            ),
-            "",
-            f"profile: {json.dumps(stats['profile'])}",
-        ]
-    )
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr(
-            "review_package.json",
-            json.dumps(package, indent=2, ensure_ascii=False),
-        )
-        zf.writestr("run_stats.json", json.dumps(stats, indent=2, default=str))
-        zf.writestr("counts.md", counts_md)
-    return buffer.getvalue()
 
 
 def _finding_label(finding: dict, result: dict, evidence_by_id: dict) -> str:

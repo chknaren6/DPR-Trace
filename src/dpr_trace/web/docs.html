@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPR Trace — Methodology &amp; Data</title>
+<link rel="stylesheet" href="/assets/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23d9a852'/><path d='M4 17 L20 17' stroke='%23171207' stroke-width='2'/><path d='M8 17 L8 13 M12 17 L12 10 M16 17 L16 13' stroke='%23171207' stroke-width='2'/></svg>">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <div class="mark">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M3 17 L21 17" stroke="#d9a852" stroke-width="1.9" stroke-linecap="round"/>
+          <path d="M7 17 L7 12.5 M12 17 L12 9 M17 17 L17 12.5" stroke="#d9a852" stroke-width="1.9" stroke-linecap="round"/>
+          <circle cx="12" cy="6" r="1.8" fill="#e8ede9"/>
+        </svg>
+      </div>
+      <div>
+        <div class="name">DPR Trace</div>
+        <div class="tag">Methodology &amp; Data</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <div class="sec">Reference</div>
+      <a href="/" >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        ← Back to workbench</a>
+      <a href="#pipeline">Pipeline</a>
+      <a href="#rules">Rule catalog</a>
+      <a href="#coverage">Check coverage</a>
+      <a href="#eda">Run analytics</a>
+      <a href="#recon">Reconciliation</a>
+      <a href="#prov">Provenance</a>
+      <a href="#limits">Limits</a>
+    </nav>
+    <div class="side-foot">
+      <div class="llm-card">
+        <div class="row"><span class="dot on"></span><span>Deterministic core</span></div>
+        <div class="meta">No LLM decides any result — narration is verified against evidence.</div>
+      </div>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <div class="crumb">DPR Trace <b>· Methodology &amp; data</b></div>
+      <div class="spacer"></div>
+      <div class="runsel">
+        <span class="mono" style="font-size:10.5px;color:var(--faint)">RUN</span>
+        <select id="run-select"></select>
+      </div>
+    </div>
+    <div class="view" id="view"></div>
+  </div>
+</div>
+<script type="module" src="/assets/docs.js"></script>
+</body>
+</html>

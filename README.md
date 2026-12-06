@@ -39,9 +39,22 @@ The findings are real properties of the sample documents:
 
 The 2 coverage gaps are code-compliance and checklist checks that abstain with documented reasons — no clause text or checklist exists in the sources. They are reported separately, never counted as checks.
 
-## Workbench
+## Web console (primary interface)
 
-Streamlit app with eight views: **Overview** (counts, reconciliation, run profile, EDA charts), **Explore evidence** (search, filters, cited PDF crops), **Deviation Intelligence** (deterministic finding grouping, executive brief, fix previews — LLM narration via `.env` with a verified-vs-raw toggle and per-claim blocking), **Drawing scan** (OpenCV/text-layer region detection on any drawing page — detection aid only), **Copilot** (deterministic retrieval; when a key is configured an LLM rephrases the answer — citations always come from the retrieved evidence, never from generated text), **Officer review** (draft observations, persisted decisions), **Export package** (JSON/PDF + demo proof pack ZIP), **Portfolio** (batch run comparison). A persistent **LLM status card** in the sidebar always shows provider, model, key presence and mode — with a **Test LLM** panel that runs one live narration and displays raw output, verified output and blocked claims side by side.
+FastAPI backend (`dpr_trace.server`) serving a dependency-free dark UI — plain HTML/JS, no build step, everything read from the run ledger:
+
+- **Dashboard** — validation verdict, KPIs, and the findings board: every finding expands to its cited source-row crops, drafted observation and officer decision form.
+- **Findings** — officer review workspace with status/severity filters and persisted decisions.
+- **Evidence** — check-result drill-down with cited PDF crops, FTS5 search over the evidence register.
+- **Deviation Intelligence** — deterministic grouping, executive brief, fix previews with optional verified LLM narration.
+- **Drawing scan**, **Copilot**, **Export** (JSON/PDF/proof pack), **Portfolio**, and **New validation** (hash-verified upload → run).
+- **Methodology & data** (`/docs.html`) — the separate reference screen: pipeline, rule catalog, check coverage, run analytics/EDA charts, reconciliation funnel with absence proofs, full SHA-256 provenance and stated limits.
+
+The sidebar LLM card always discloses provider/model/key state — deterministic fallback is labelled, never dressed as LLM output.
+
+## Streamlit workbench (legacy)
+
+`src/dpr_trace/app.py` remains as a secondary interface with the same eight views; it shares the pipeline, storage and export code with the console.
 
 ## Run locally
 
@@ -52,10 +65,12 @@ python scripts/prepare_sample.py "/path/to/downloaded-sample.zip" --include-inve
 python scripts/validate_run.py \
   --input-dir sample_data/private \
   --boq-file "sample_data/private/Cost Estimate - Road works (R4) (15.09.2026).xlsx"
-streamlit run src/dpr_trace/app.py
+uvicorn dpr_trace.server:app          # console → http://127.0.0.1:8000
+# or the legacy workbench:
+streamlit run src/dpr_trace/app.py    # → http://127.0.0.1:8501
 ```
 
-`prepare_sample.py` extracts only hash-listed files. `validate_run.py` writes `runs/<run_id>/review_package.{json,pdf}` plus the SQLite ledger. Set `DPR_TRACE_PROJECT=/path/to/project` to run the app against a different project directory without relaunching elsewhere.
+`prepare_sample.py` extracts only hash-listed files. `validate_run.py` writes `runs/<run_id>/review_package.{json,pdf}` plus the SQLite ledger. Set `DPR_TRACE_PROJECT=/path/to/project` to run either UI against a different project directory without relaunching elsewhere.
 
 ## Configuration (`.env`)
 
@@ -86,7 +101,8 @@ python scripts/propose_manifest.py "/path/to/new-schedule.pdf"
 
 ```bash
 python scripts/generate_synthetic_demo.py
-cd synthetic_demo && streamlit run ../src/dpr_trace/app.py
+cd synthetic_demo
+PYTHONPATH=../src uvicorn dpr_trace.server:app      # or: streamlit run ../src/dpr_trace/app.py
 ```
 
 Produces a fully synthetic labelled project — generated PDFs, workbook and config — exercising the same pipeline (expected: 4 `PASS`, 3 `FINDING` across 7 real checks, + 2 coverage gaps). `synthetic_demo/` and `sample_data/` are excluded from Git.
@@ -94,7 +110,7 @@ Produces a fully synthetic labelled project — generated PDFs, workbook and con
 ## Docker
 
 ```bash
-docker compose up --build   # serves http://127.0.0.1:8501
+docker compose up --build   # web console on http://127.0.0.1:8000
 ```
 
 Local prototype deployment bound to loopback; SQLite state persists in a volume. Not a production NHAI service.
@@ -102,7 +118,7 @@ Local prototype deployment bound to loopback; SQLite state persists in a volume.
 ## Verification
 
 ```bash
-PYTHONPATH=src python -m unittest discover -s tests -v   # 41 tests
+PYTHONPATH=src python -m unittest discover -s tests -v   # 75 tests
 python -m ruff check src tests scripts
 PYTHONPATH=src python scripts/print_run_stats.py          # reprint run numbers from the persisted package
 ```
@@ -111,7 +127,7 @@ A private hand-checked control set (28 chainage fields, 51 BOQ cells) scores 28/
 
 ## Status
 
-**Done and verified** (all counts from `run_stats()`, reproducible via `scripts/print_run_stats.py`): deterministic pipeline for the NH-753B sample — 145 checks + 2 coverage gaps, 133 PASS / 12 findings; integer-paise BOQ math; deviation grouping with executive brief + fix previews; internal-contradiction detection (declared count vs same-document detail rows); scope-relative absence proofs; batch portfolio comparison against a fully synthetic project; **live LLM narration verified end to end** — provider → `narrator` → `sanitize_narration` → UI on three surfaces (executive brief, copilot answers, fix previews), with the sidebar status card + Test-LLM panel proving the verifier strips invented chainages/finding IDs/verdicts sentence by sentence; Docker deployment; 67 tests green; ruff clean.
+**Done and verified** (all counts from `run_stats()`, reproducible via `scripts/print_run_stats.py`): deterministic pipeline for the NH-753B sample — 145 checks + 2 coverage gaps, 133 PASS / 12 findings; integer-paise BOQ math; deviation grouping with executive brief + fix previews; internal-contradiction detection (declared count vs same-document detail rows); scope-relative absence proofs; batch portfolio comparison against a fully synthetic project; **live LLM narration verified end to end** — provider → `narrator` → `sanitize_narration` → UI on three surfaces (executive brief, copilot answers, fix previews), with the sidebar status card + Test-LLM panel proving the verifier strips invented chainages/finding IDs/verdicts sentence by sentence; Docker deployment; 75 tests green; ruff clean.
 
 **Known limits, stated honestly**: the two coverage gaps abstain because no clause corpus or officer checklist exists in the sources; when no key is configured the UI says `Deterministic narration` plus the reason — never a silent template dressed as LLM output; OCR abstains when tesseract is not installed; clause lookup is keyword match, not semantic retrieval; absence proofs cover anchored segments only, never the whole document.
 
