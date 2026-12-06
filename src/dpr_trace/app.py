@@ -1,6 +1,12 @@
 """Local Streamlit workbench for manifest-scoped DPR validation."""
 
+# ruff: noqa: E402 — .env must load before project paths and LLM keys resolve.
+
 from __future__ import annotations
+
+from dpr_trace.env import load_env, llm_status
+
+load_env()  # .env can supply DPR_TRACE_PROJECT + LLM keys — first, always
 
 import json
 import os
@@ -9,7 +15,6 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from dpr_trace.env import load_env
 from dpr_trace.configuration import (
     load_boq_rule,
     load_validation_configuration,
@@ -23,6 +28,7 @@ from dpr_trace.models import Evidence, ReviewStatus, SourceFile
 from dpr_trace.observations import draft_observation
 from dpr_trace.copilot import answer_question
 from dpr_trace.deviation import analyze_deviation
+from dpr_trace.llm import narrator
 from dpr_trace.llm.agent import DeviationAgent
 from dpr_trace.provenance import source_file_from_bytes
 from dpr_trace.reconciliation import absence_proof, build_reconciliation
@@ -38,7 +44,6 @@ from dpr_trace.storage import (
 from dpr_trace.validation import run_configured_validation
 
 
-load_env()  # .env can supply DPR_TRACE_PROJECT + LLM keys
 PROJECT_DIR = Path(os.environ.get("DPR_TRACE_PROJECT", ".")).resolve()
 DATABASE_PATH = PROJECT_DIR / ".dpr_trace" / "dpr_trace.sqlite"
 SOURCE_MANIFEST_PATH = PROJECT_DIR / "data/manifest.json"
@@ -136,6 +141,7 @@ def main() -> None:
         "Prototype for NHAI Innovation Hackathon 8.0 — deterministic checks, "
         "citation-gated results, officer-owned decisions."
     )
+    _render_llm_sidebar()
 
     with st.container(border=True):
         st.subheader("1 · Add source documents")
@@ -767,7 +773,14 @@ def _render_run(
     with scan_tab:
         _render_drawing_scan_tab()
     with copilot_tab:
-        _render_copilot_tab(results, findings, evidence_by_id, result_by_id, source_by_id)
+        _render_copilot_tab(
+            package["run"]["run_id"],
+            results,
+            findings,
+            evidence_by_id,
+            result_by_id,
+            source_by_id,
+        )
     with package_tab:
         _render_package_tab(package, manifest_by_hash, scope_manifest)
     with portfolio_tab:
@@ -803,6 +816,88 @@ def _provider_key() -> str:
         return "deterministic:templates"
 
 
+def _render_llm_sidebar() -> None:
+    """Persistent narration status — the same card on every tab and state.
+
+    Always discloses who writes narration text; a deterministic fallback
+    shows its reason, never pretends to be an LLM.
+    """
+    status = llm_status()
+    st.sidebar.subheader("LLM status")
+    if status["mode"] == "llm":
+        st.sidebar.success("LLM narration — verified against evidence")
+    else:
+        st.sidebar.info("Deterministic narration")
+    st.sidebar.caption(
+        f"Provider: {status['provider']} · Model: {status['model']} · "
+        f"Key: {'present' if status['key_present'] else 'missing'}"
+    )
+    if status["error"]:
+        st.sidebar.caption(f"Reason: {status['error']}")
+    with st.sidebar.expander("Test LLM — raw vs verified", expanded=False):
+        st.caption(
+            "Runs one live narration on the current run's computed "
+            "grouping, then shows the verifier result. Proof that the LLM "
+            "only rephrases."
+        )
+        run_id = st.session_state.get("active_run_id")
+        if not run_id:
+            st.caption("No run yet — run validation or select a saved run.")
+        elif st.button("Test LLM", key="llm_test_button"):
+            try:
+                package = load_review_package(DATABASE_PATH, run_id)
+                scope = load_yaml(SCOPE_MANIFEST_PATH)
+                analysis = analyze_deviation(package, scope)
+                result = narrator.narrate_deviation_brief(analysis)
+            except Exception as exc:
+                st.error(f"Test narration failed: {exc}")
+                return
+            st.caption(result["badge"])
+            st.markdown("**Raw LLM output**")
+            st.code(result["raw"] or "(no LLM call — deterministic provider)")
+            st.markdown("**Verified output**")
+            st.write(result["text"])
+            st.markdown("**Blocked claims**")
+            if result["blocked_claims"]:
+                for claim in result["blocked_claims"]:
+                    st.write(f"- {claim}")
+            else:
+                st.write("none")
+
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def _surface_narration(
+    run_id: str,
+    surface: str,
+    payload_json: str,
+    provider_key: str,
+) -> dict:
+    """One verified narration per (run, surface, payload, provider).
+
+    Cached so LLM latency is paid once per run, not on every rerender.
+    """
+    package = load_review_package(DATABASE_PATH, run_id)
+    scope = load_yaml(SCOPE_MANIFEST_PATH)
+    payload = json.loads(payload_json)
+    if surface == "deviation_brief":
+        analysis = analyze_deviation(package, scope)
+        return narrator.narrate_deviation_brief(analysis)
+    if surface == "fix_preview":
+        analysis = analyze_deviation(package, scope)
+        group = next(
+            (g for g in analysis["groups"] if g["key"] == payload["group_key"]),
+            None,
+        )
+        if group is None:
+            return {"text": "", "raw": None, "blocked_claims": [], "badge": "", "used_llm": False}
+        return narrator.narrate_fix_preview(group)
+    if surface == "copilot":
+        return narrator.answer_question(
+            payload["question"], payload["chunks"], payload["fallback"]
+        )
+    return {"text": "", "raw": None, "blocked_claims": [], "badge": "", "used_llm": False}
+
+
 def _render_deviation_tab(package: dict, scope_manifest: dict) -> None:
     st.caption(
         "Findings grouped into systemic patterns, scored by document and "
@@ -810,28 +905,37 @@ def _render_deviation_tab(package: dict, scope_manifest: dict) -> None:
         "run's evidence — a claim without citation is blocked."
     )
     analysis = analyze_deviation(package, scope_manifest)
-    agent = DeviationAgent(package, scope_manifest)
     run_id = package["run"]["run_id"]
     provider_key = _provider_key()
 
-    brief = _narrated(
-        run_id,
-        "executive_brief",
-        analysis["brief"],
-        json.dumps(
-            {"brief": analysis["brief"], "coverage": agent.get_coverage()},
-            default=str,
-        ),
-        provider_key,
+    brief_result = _surface_narration(
+        run_id, "deviation_brief", "{}", provider_key
     )
-    brief_text, brief_badge = brief["text"], brief["badge"]
     st.subheader("Executive brief")
+    narration_view = st.radio(
+        "Narration view",
+        ["Verified", "Raw LLM output"],
+        horizontal=True,
+        key="dev_brief_view",
+    )
+    show_raw = narration_view == "Raw LLM output" and brief_result.get("raw")
+    brief_text = brief_result["raw"] if show_raw else brief_result["text"]
     st.markdown(
         f'<div class="dpr-finding" style="border-left-color: var(--dpr-accent)">'
         f"{_escape_html(brief_text)}</div>",
         unsafe_allow_html=True,
     )
-    st.caption(brief_badge)
+    blocked = brief_result["blocked_claims"]
+    st.caption(
+        brief_result["badge"]
+        + (f" · blocked claims: {len(blocked)}" if blocked else "")
+    )
+    if blocked:
+        with st.expander(
+            "Verifier blocked claims — stripped before display", expanded=False
+        ):
+            for claim in blocked:
+                st.write(f"- {claim}")
 
     if not analysis["groups"]:
         st.info("No findings in this run — nothing to group.")
@@ -900,6 +1004,15 @@ def _render_deviation_tab(package: dict, scope_manifest: dict) -> None:
                         "values disagree both options are shown — the tool "
                         "never picks the governing document."
                     )
+                    preview_narration = _surface_narration(
+                        run_id,
+                        "fix_preview",
+                        json.dumps({"group_key": group["key"]}),
+                        provider_key,
+                    )
+                    if preview_narration["text"]:
+                        st.write(preview_narration["text"])
+                        st.caption(preview_narration["badge"])
                     st.dataframe(
                         pd.DataFrame(group["fix_preview"]),
                         width="stretch", hide_index=True,
@@ -1139,6 +1252,7 @@ def _render_drawing_scan_tab() -> None:
 
 
 def _render_copilot_tab(
+    run_id: str,
     results: list[dict],
     findings: list[dict],
     evidence_by_id: dict[str, dict],
@@ -1147,16 +1261,19 @@ def _render_copilot_tab(
 ) -> None:
     st.caption(
         "Bounded copilot — answers only from this run's cited evidence and "
-        "check results. If the run contains no matching record it says so; "
-        "it never invents an answer."
+        "check results. Retrieval is deterministic; an LLM may rephrase "
+        "the answer, verified against the same evidence. If the run "
+        "contains no matching record it says so; it never invents an "
+        "answer."
     )
     suggestions = [
         "Show me all findings",
+        "What is the declared count conflict?",
+        "What is the BOQ stated-total error?",
+        "What are the systemic patterns?",
         "Which structures are unmatched between the documents?",
-        "Any declared count discrepancies?",
         "Show chainage conflicts",
         "What is not assessed and why?",
-        "BOQ totals and duplicates",
     ]
     picked = st.selectbox("Try a suggested question", [""] + suggestions, index=0)
     question = st.text_input(
@@ -1169,7 +1286,59 @@ def _render_copilot_tab(
     response = answer_question(
         question, results, findings, evidence_by_id, result_by_id, source_by_id
     )
-    st.write(response["answer"])
+    chunks = [
+        {
+            "kind": entry["kind"],
+            "label": entry["label"],
+            "text": entry["text"],
+            "finding_id": entry.get("finding_id"),
+            "table_id": entry.get("table_id"),
+            "citations": entry["citations"],
+        }
+        for entry in response["entries"]
+    ]
+    if chunks and llm_status()["mode"] == "llm":
+        llm_answer = _surface_narration(
+            run_id,
+            "copilot",
+            json.dumps(
+                {
+                    "question": question,
+                    "chunks": chunks,
+                    "fallback": response["answer"],
+                },
+                default=str,
+            ),
+            _provider_key(),
+        )
+        st.write(llm_answer["text"])
+        st.caption(
+            f"{llm_answer['badge']} · provider: {llm_answer['provider']} · "
+            f"blocked claims: {len(llm_answer['blocked_claims'])}"
+        )
+        if llm_answer["blocked_claims"]:
+            with st.expander("Blocked claims removed by the verifier"):
+                for claim in llm_answer["blocked_claims"]:
+                    st.write(f"- {claim}")
+        cited = [c for c in llm_answer.get("citations", []) if c]
+        if cited:
+            st.markdown(
+                " ".join(
+                    _cite_chip(
+                        f"{citation['file']} · p.{citation['page']} · "
+                        f"{citation['locator']}: {citation['value']}"
+                    )
+                    for citation in cited
+                ),
+                unsafe_allow_html=True,
+            )
+    else:
+        st.write(response["answer"])
+        if chunks:
+            st.caption(
+                "Deterministic copilot — "
+                + str(llm_status().get("error") or "LLM narration off")
+            )
     for entry in response["entries"]:
         with st.expander(f"{entry['label']} — {entry['text'][:110]}"):
             st.write(entry["text"])
