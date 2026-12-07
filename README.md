@@ -4,7 +4,7 @@ An evidence-linked validation workbench for highway DPR appraisal. The prototype
 
 ## What it checks
 
-Six deterministic check families run over one evidence model on configured digital-PDF table segments and the cost-estimate workbook:
+Eight deterministic check families run over one evidence model on configured digital-PDF table segments and the cost-estimate workbook:
 
 | Rule | Check | Identity basis |
 | --- | --- | --- |
@@ -14,6 +14,8 @@ Six deterministic check families run over one evidence model on configured digit
 | R-CNT-01 | Declared totals vs each other and vs extracted detail-row counts | summary-table lines, citation-verified |
 | R-COV-01 | Table coverage: row-sequence continuity, declared-nil verification | per-table |
 | R-BOQ-01 / R-BOQ-02 | Quantity × rate recalculation at displayed precision; stated-total recomputation and duplicate items | worksheet cell evidence |
+| R-CODE-01 | Spec compliance — cited design parameter vs codified clause limit (`config/rules/r-code-01.yaml`), PASS/FINDING with clause citation | anchored parameter, citation-verified |
+| R-TXT-01 | Readability gate — every document's text layer is verified; scanned/rasterized pages are reported, not silently skipped | per-document |
 
 Unmatched rows surface as Record-Completeness findings — they are never silently dropped. Confirmed presence/count/arithmetic failures classify **Major** under the versioned prototype severity policy; chainage conflicts on sequence-candidate pairs stay `PENDING_OFFICER_ASSESSMENT` because the system cannot confirm which source governs.
 
@@ -28,7 +30,7 @@ Unmatched rows surface as Record-Completeness findings — they are never silent
 
 ## Sample run (NH753B: Main Report + Schedule B + cost estimate)
 
-**145 checks + 2 coverage gaps, ~21 s: 133 PASS · 12 findings** — 319 evidence records across 22 tables / 249 structure rows / 138 pages. All counts come from `stats.run_stats()`; `scripts/print_run_stats.py` reprints them from the persisted run package.
+**150 checks + 1 coverage gap, ~10 s: 138 PASS · 12 findings** — 322 evidence records across 22 tables / 249 structure rows / 138 pages. All counts come from `stats.run_stats()`; `scripts/print_run_stats.py` reprints them from the persisted run package.
 
 The findings are real properties of the sample documents:
 
@@ -37,7 +39,7 @@ The findings are real properties of the sample documents:
 - 2 chainage candidate conflicts, 5 m deltas, pending officer identity review
 - 1 stated BOQ total off by 2 paise (₹0.02) vs the recomputed item sum — **Minor** under the officer-configurable materiality cap in `config/rules/r-boq-02.yaml` (all money math in integer paise)
 
-The 2 coverage gaps are code-compliance and checklist checks that abstain with documented reasons — no clause text or checklist exists in the sources. They are reported separately, never counted as checks.
+The remaining coverage gap is the officer-checklist check (R-COMP-01), which abstains with a documented reason — no checklist exists in the sources. It is reported separately, never counted as a check.
 
 ## Web console (primary interface)
 
@@ -118,21 +120,27 @@ Local prototype deployment bound to loopback; SQLite state persists in a volume.
 ## Verification
 
 ```bash
-PYTHONPATH=src python -m unittest discover -s tests -v   # 75 tests
+PYTHONPATH=src python -m unittest discover -s tests -v   # 77 tests
 python -m ruff check src tests scripts
 PYTHONPATH=src python scripts/print_run_stats.py          # reprint run numbers from the persisted package
+python scripts/seeded_defect_eval.py                      # adversarial robustness eval
+python scripts/benchmark_pipeline.py --repeats 3          # throughput benchmark
 ```
+
+**Adversarial evaluation** (`scripts/seeded_defect_eval.py`, report in `evaluation/seeded_defect_report.md`): the harness generates 150 complete project variants — 120 with planted defects, 30 clean — and runs each end-to-end through the production engine. Result: **100% recall (208/208 planted defects detected across 9 defect types, incl. spec violations and scanned pages) and 100% precision (0 false findings over 590 clean checks)**, ~37 ms per variant. This answers "does it work on any dataset": the checks are driven by the scope manifest, not memorized values.
+
+**Benchmark** (`evaluation/benchmark_report.md`): the real 138-page package validates in **9.7 s mean** (14.3 pages/s, 15.6 checks/s) on one CPU — a 2.4× speedup after streaming the 70-sheet cost workbook.
 
 A private hand-checked control set (28 chainage fields, 51 BOQ cells) scores 28/28 and 51/51 locally; sample-derived golden files are intentionally excluded from Git under the Hackathon material-use restriction. The control set covers those 79 cells only — the remaining check outputs are produced by the same deterministic adapter + matcher path but are not individually hand-verified.
 
 ## Status
 
-**Done and verified** (all counts from `run_stats()`, reproducible via `scripts/print_run_stats.py`): deterministic pipeline for the NH-753B sample — 145 checks + 2 coverage gaps, 133 PASS / 12 findings; integer-paise BOQ math; deviation grouping with executive brief + fix previews; internal-contradiction detection (declared count vs same-document detail rows); scope-relative absence proofs; batch portfolio comparison against a fully synthetic project; **live LLM narration verified end to end** — provider → `narrator` → `sanitize_narration` → UI on three surfaces (executive brief, copilot answers, fix previews), with the sidebar status card + Test-LLM panel proving the verifier strips invented chainages/finding IDs/verdicts sentence by sentence; Docker deployment; 75 tests green; ruff clean.
+**Done and verified** (all counts from `run_stats()`, reproducible via `scripts/print_run_stats.py`): deterministic pipeline for the NH-753B sample — 150 checks + 1 coverage gap, 138 PASS / 12 findings in ~10 s; spec-compliance checks (R-CODE-01) with clause citations; scanned-page detection gate (R-TXT-01); integer-paise BOQ math; deviation grouping with executive brief + fix previews; internal-contradiction detection (declared count vs same-document detail rows); scope-relative absence proofs; batch portfolio comparison against a fully synthetic project; **adversarial eval at 100% recall / 100% precision over 150 generated variants**; **live LLM narration verified end to end** — provider → `narrator` → `sanitize_narration` → UI on three surfaces (executive brief, copilot answers, fix previews), with the sidebar status card + Test-LLM panel proving the verifier strips invented chainages/finding IDs/verdicts sentence by sentence; Docker deployment; 77 tests green; ruff clean.
 
-**Known limits, stated honestly**: the two coverage gaps abstain because no clause corpus or officer checklist exists in the sources; when no key is configured the UI says `Deterministic narration` plus the reason — never a silent template dressed as LLM output; OCR abstains when tesseract is not installed; clause lookup is keyword match, not semantic retrieval; absence proofs cover anchored segments only, never the whole document.
+**Known limits, stated honestly**: the remaining coverage gap (R-COMP-01) abstains because no officer checklist exists in the sources; R-CODE-01 covers only the clauses codified in its rule pack — it is not a full IRC/MoRTH corpus; when no key is configured the UI says `Deterministic narration` plus the reason — never a silent template dressed as LLM output; OCR abstains when tesseract is not installed; clause lookup is keyword match, not semantic retrieval; absence proofs cover anchored segments only, never the whole document.
 
 **Before submission**: capture the 5 screenshots + 2-minute video listed in `submission_assets/README.md`, export the demo proof pack, and either set `GEMINI_API_KEY`/`OPENAI_API_KEY` for live LLM narration or demo the deterministic layer as-is.
 
 ## Boundaries
 
-No LLM, embeddings or autonomous agent decides any result — assistive surfaces (drawing-region detection, FTS5 search, citation-only copilot, template observation drafting, optional LLM narration behind the evidence verifier) read run data but cannot confirm identity, set severity or alter outcomes. Not implemented: full drawing interpretation, IRC/MoRTH clause verification (no clause text in sources — abstains), schedule-to-BOQ quantity reconciliation, live NHAI integration.
+No LLM, embeddings or autonomous agent decides any result — assistive surfaces (drawing-region detection, FTS5 search, citation-only copilot, template observation drafting, optional LLM narration behind the evidence verifier) read run data but cannot confirm identity, set severity or alter outcomes. Not implemented: full drawing interpretation, comprehensive IRC/MoRTH clause verification (R-CODE-01 covers the codified clauses in `config/rules/r-code-01.yaml`; the rest of the corpus is out of scope), schedule-to-BOQ quantity reconciliation, live NHAI integration.

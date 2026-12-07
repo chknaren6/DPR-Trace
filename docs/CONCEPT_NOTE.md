@@ -2,7 +2,7 @@
 
 Evidence-linked validation workbench for highway DPR appraisal.
 Key figures below are from `run_stats()` on run
-`run_15baaff629fa48f5bb07690ed34e5022` — regenerate with
+`run_cade5bd0074743e68cc0e48856b9aae6` — regenerate with
 `PYTHONPATH=src python scripts/print_run_stats.py` before upload.
 
 ## Problem
@@ -38,14 +38,22 @@ Assistive layers read run data but cannot alter outcomes:
 
 | Metric | Value |
 |---|---|
-| Evidence records | 319 |
+| Evidence records | 322 |
 | Structure rows | 249 |
 | Rows in compared segments | 123 |
 | Workbook cells | 52 |
-| Real checks | 145 (95 pair + 31 table + 19 workbook) |
-| Coverage gaps (not counted as checks) | 2 |
-| PASS / FINDING | 133 / 12 |
+| Real checks | 150 (95 pair + 36 table + 19 workbook) |
+| Coverage gaps (not counted as checks) | 1 |
+| PASS / FINDING | 138 / 12 |
+| Wall time on the 138-page package | 9.7 s (14.3 pages/s) |
 | Findings covered by top patterns | 11 of 12 in 3 groups |
+
+Beyond the sample: `scripts/seeded_defect_eval.py` generates 150
+complete project variants (120 defect-seeded, 30 clean) and runs each
+through the production engine — **100% recall (208/208 planted defects,
+9 types incl. spec violations and scanned pages), 100% precision (0
+false findings / 590 clean checks)**. The checks generalize because the
+scope manifest — not memorized values — drives every comparison.
 
 Findings include: 5 records absent from an anchored counterpart table
 (scope-relative absence proofs), 4 declared-count conflicts including a
@@ -63,9 +71,12 @@ officer-editable, explicitly not NHAI-approved.
 
 ## Honest limits
 
-- Coverage gaps (completeness, code compliance) abstain because no
-  officer checklist or clause text exists in the sources — reported
-  separately, never counted as checks.
+- The remaining coverage gap (completeness checklist, R-COMP-01)
+  abstains because no officer checklist exists in the sources —
+  reported separately, never counted as a check.
+- Spec compliance (R-CODE-01) covers only the clauses codified in
+  `config/rules/r-code-01.yaml` — a real check with clause citations,
+  not a full IRC/MoRTH corpus.
 - Hand-checked control: 28 chainage fields + 51 BOQ cells (79 cells,
   100%). Remaining check outputs share the same deterministic adapter +
   matcher path but are not individually hand-verified.

@@ -40,7 +40,8 @@ Portfolio. Officer decisions persist as append-only review events.
   document-specific lives in code.
 - `config/rules/*.yaml` — one versioned pack per check family
   (R-CH-01 chainage, R-ST-01 span, R-PR-01 presence, R-CNT-01 counts,
-  R-COV-01 coverage, R-BOQ-01 row arithmetic, R-BOQ-02 stated totals).
+  R-COV-01 coverage, R-BOQ-01 row arithmetic, R-BOQ-02 stated totals,
+  R-CODE-01 codified spec clauses, R-TXT-01 text-layer readability).
 - Check outcomes: PASS / FINDING / NOT_ASSESSED (citation-gate failure —
   never a guessed result). Findings typed Major/Minor/Advisory/
   PENDING_OFFICER_ASSESSMENT per the versioned severity policy.
@@ -48,9 +49,9 @@ Portfolio. Officer decisions persist as append-only review events.
 ## Coverage gaps (honest accounting)
 
 Checks whose inputs don't exist in the sources produce results marked
-`not_assessed_reason` — currently R-COMP-01 (no officer checklist) and
-R-CODE-01 (no clause text). `run_stats()` reports them as **coverage
-gaps, separate from real checks**: 145 real + 2 gaps = 147 results.
+`not_assessed_reason` — currently only R-COMP-01 (no officer checklist).
+`run_stats()` reports them as **coverage gaps, separate from real
+checks**: 150 real + 1 gap = 151 results.
 
 ## Money model (`money.py`)
 
@@ -135,13 +136,25 @@ UI: verified text + badge (provider · model · blocked-claim count)
 
 ## Verification
 
-- 67 unit tests (`PYTHONPATH=src python -m unittest discover -s tests`):
+- 77 unit tests (`PYTHONPATH=src python -m unittest discover -s tests`):
   money paise, run_stats, reconciliation sums, deviation grouping +
   internal-conflict + fix-preview, verifier fabrication rejection,
   provider selection/fallback, LLM surfaces (sanitize gate, narrator
-  fallback, citations-from-evidence), synthetic end-to-end pipeline + UI.
+  fallback, citations-from-evidence), spec-compliance + readability
+  checks, synthetic end-to-end pipeline + UI.
+- Adversarial evaluation (`scripts/seeded_defect_eval.py` →
+  `evaluation/seeded_defect_report.md`): 150 generated project variants
+  run end-to-end through the production engine — **100% seeded-defect
+  recall (208/208, 9 defect types incl. spec violations and scanned
+  pages), 100% clean-variant precision (0 false findings / 590
+  checks)**, ~37 ms per variant.
+- Benchmark (`scripts/benchmark_pipeline.py` →
+  `evaluation/benchmark_report.md`): the real 138-page / 9.5 MB package
+  validates in 9.7 s mean on one CPU (14.3 pages/s); BOQ streaming
+  (read_only openpyxl) cut the workbook phase 21.0 s → 6.7 s.
 - ruff clean; hardcoding greps (chainages, table IDs, structure codes,
-  money literals) return zero hits in `src/`.
+  money literals) return zero hits in `src/` (enforced by a unit test
+  that scans `src/` + `scripts/`).
 - Hand-checked control: 28 chainage fields + 51 BOQ cells = 79/79.
   Remaining outputs share the deterministic path but are not
   individually hand-verified.
