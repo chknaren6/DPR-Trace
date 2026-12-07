@@ -67,6 +67,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--count-rule", type=Path, default=REPOSITORY_ROOT / "config/rules/r-cnt-01.yaml",
     )
     parser.add_argument(
+        "--spec-rule", type=Path, default=REPOSITORY_ROOT / "config/rules/r-code-01.yaml",
+    )
+    parser.add_argument(
         "--database", type=Path, default=REPOSITORY_ROOT / ".dpr_trace/dpr_trace.sqlite",
     )
     parser.add_argument(
@@ -127,6 +130,9 @@ def run_from_args(args: argparse.Namespace) -> tuple[str, Path, Path, dict[str, 
     count_rule = (
         load_yaml(args.count_rule) if scope_manifest.get("declared_count_checks") else None
     )
+    spec_rule = (
+        load_yaml(args.spec_rule) if scope_manifest.get("spec_checks") else None
+    )
     bundle = run_configured_validation(
         source_inputs=source_inputs,
         source_manifest=source_manifest,
@@ -140,6 +146,7 @@ def run_from_args(args: argparse.Namespace) -> tuple[str, Path, Path, dict[str, 
         coverage_rule_config=coverage_rule,
         presence_rule_config=presence_rule,
         count_rule_config=count_rule,
+        spec_rule_config=spec_rule,
     )
     save_validation_bundle(args.database, bundle)
     package = load_review_package(args.database, bundle.run.run_id)

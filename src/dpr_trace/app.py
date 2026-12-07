@@ -54,6 +54,7 @@ SPAN_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-st-01.yaml"
 COVERAGE_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-cov-01.yaml"
 PRESENCE_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-pr-01.yaml"
 COUNT_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-cnt-01.yaml"
+SPEC_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-code-01.yaml"
 BOQ_INTEGRITY_RULE_PACK_PATH = PROJECT_DIR / "config/rules/r-boq-02.yaml"
 
 
@@ -110,6 +111,9 @@ def main() -> None:
         count_rule_config = None
         if scope_manifest.get("declared_count_checks"):
             count_rule_config = load_boq_rule(COUNT_RULE_PACK_PATH)
+        spec_rule_config = None
+        if scope_manifest.get("spec_checks"):
+            spec_rule_config = load_boq_rule(SPEC_RULE_PACK_PATH)
     except Exception as exc:
         st.error(f"Validation configuration could not be loaded: {exc}")
         return
@@ -400,6 +404,7 @@ def main() -> None:
                 coverage_rule_config=coverage_rule_config,
                 presence_rule_config=presence_rule_config,
                 count_rule_config=count_rule_config,
+                spec_rule_config=spec_rule_config,
             )
             save_validation_bundle(DATABASE_PATH, bundle)
             st.session_state["active_run_id"] = bundle.run.run_id

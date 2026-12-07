@@ -1,0 +1,3406 @@
+{
+  "evaluation": "seeded_defect",
+  "generated_at": "2026-12-07 00:01:56 UTC",
+  "seed": 20261207,
+  "seeded_variants": 120,
+  "clean_variants": 30,
+  "seeded_defects": 208,
+  "detected_defects": 208,
+  "seeded_defect_recall": 1.0,
+  "clean_checks": 590,
+  "clean_findings": 0,
+  "clean_precision": 1.0,
+  "per_defect_type": {
+    "boq_amount_drift": {
+      "seeded": 20,
+      "detected": 20,
+      "recall": 1.0
+    },
+    "boq_stated_total_drift": {
+      "seeded": 20,
+      "detected": 20,
+      "recall": 1.0
+    },
+    "chainage_drift": {
+      "seeded": 18,
+      "detected": 18,
+      "recall": 1.0
+    },
+    "cross_doc_count_conflict": {
+      "seeded": 23,
+      "detected": 23,
+      "recall": 1.0
+    },
+    "declared_count_lie": {
+      "seeded": 22,
+      "detected": 22,
+      "recall": 1.0
+    },
+    "phantom_structure": {
+      "seeded": 23,
+      "detected": 23,
+      "recall": 1.0
+    },
+    "scanned_page": {
+      "seeded": 21,
+      "detected": 21,
+      "recall": 1.0
+    },
+    "span_conflict": {
+      "seeded": 25,
+      "detected": 25,
+      "recall": 1.0
+    },
+    "spec_violation": {
+      "seeded": 16,
+      "detected": 16,
+      "recall": 1.0
+    },
+    "structure_omission": {
+      "seeded": 20,
+      "detected": 20,
+      "recall": 1.0
+    }
+  },
+  "timing": {
+    "mean_ms_per_run": 36.5,
+    "max_ms_per_run": 101.99,
+    "mean_checks_per_run": 19.6
+  },
+  "false_findings": [],
+  "missed_defects": [],
+  "seeded_records": [
+    {
+      "variant": "seeded_000",
+      "defects": [
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 70+500",
+          "markers": [
+            "70+500",
+            "70500"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Ruling gradient compliance: cited 3.8 breaches limit [3.3]",
+          "markers": [
+            "\"cited_value\": \"3.8\"",
+            "Ruling gradient compliance"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 2 span 3x30 -> 1x20 at 62+246",
+          "markers": [
+            "1x20",
+            "62+246"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 8,
+      "elapsed_ms": 101.99
+    },
+    {
+      "variant": "seeded_001",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 26.2
+    },
+    {
+      "variant": "seeded_002",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 25.11
+    },
+    {
+      "variant": "seeded_003",
+      "defects": [
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 3 chainage 18+102 -> 18+127",
+          "markers": [
+            "18+102",
+            "18102",
+            "18+127",
+            "18127"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 32.74
+    },
+    {
+      "variant": "seeded_004",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 37.45
+    },
+    {
+      "variant": "seeded_005",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 30.06
+    },
+    {
+      "variant": "seeded_006",
+      "defects": [
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 88+500",
+          "markers": [
+            "88+500",
+            "88500"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 1 amount 2400.0 -> 2400.01 (qty 2.0 x rate 1200)",
+          "markers": [
+            "\"source_amount\": \"2400.01\""
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 5.0 to 9405.01",
+          "markers": [
+            "\"delta_paise\": 500",
+            "by 500 paise"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 10,
+      "elapsed_ms": 32.23
+    },
+    {
+      "variant": "seeded_007",
+      "defects": [
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 85+500",
+          "markers": [
+            "85+500",
+            "85500"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 1 amount 6000.0 -> 6000.01 (qty 4.0 x rate 1500)",
+          "markers": [
+            "\"source_amount\": \"6000.01\""
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 2 chainage 14+354 -> 14+379",
+          "markers": [
+            "14+354",
+            "14354",
+            "14+379",
+            "14379"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 9,
+      "elapsed_ms": 34.66
+    },
+    {
+      "variant": "seeded_008",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 33.98
+    },
+    {
+      "variant": "seeded_009",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 32.37
+    },
+    {
+      "variant": "seeded_010",
+      "defects": [
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 3 (59+688) omitted",
+          "markers": [
+            "59+688",
+            "59688"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 6,
+      "elapsed_ms": 34.84
+    },
+    {
+      "variant": "seeded_011",
+      "defects": [
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 3 chainage 17+406 -> 17+411",
+          "markers": [
+            "17+406",
+            "17406",
+            "17+411",
+            "17411"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Carriageway width compliance: cited 6.5 breaches limit [7.0]",
+          "markers": [
+            "\"cited_value\": \"6.5\"",
+            "Carriageway width compliance"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 2,
+      "elapsed_ms": 32.85
+    },
+    {
+      "variant": "seeded_012",
+      "defects": [
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 4, detail rows 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 2 span 3x30 -> 1x20 at 26+351",
+          "markers": [
+            "1x20",
+            "26+351"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 1 amount 6000.0 -> 6005.0 (qty 4.0 x rate 1500)",
+          "markers": [
+            "\"source_amount\": \"6005.00\""
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 9,
+      "elapsed_ms": 31.93
+    },
+    {
+      "variant": "seeded_013",
+      "defects": [
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 2 amount 2700.0 -> 2701.0 (qty 3 x rate 900)",
+          "markers": [
+            "\"source_amount\": \"2701.00\""
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 43.66
+    },
+    {
+      "variant": "seeded_014",
+      "defects": [
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 1 span 1x16 -> 1x20 at 22+192",
+          "markers": [
+            "1x20",
+            "22+192"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 5,
+      "elapsed_ms": 43.04
+    },
+    {
+      "variant": "seeded_015",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 0.01 to 7400.01",
+          "markers": [
+            "\"delta_paise\": 1",
+            "by 1 paise"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 86+500",
+          "markers": [
+            "86+500",
+            "86500"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 7,
+      "elapsed_ms": 64.83
+    },
+    {
+      "variant": "seeded_016",
+      "defects": [
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 1 amount 2500.0 -> 2505.0 (qty 2.5 x rate 1000)",
+          "markers": [
+            "\"source_amount\": \"2505.00\""
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 45.66
+    },
+    {
+      "variant": "seeded_017",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 5.0 to 11205.0",
+          "markers": [
+            "\"delta_paise\": 500",
+            "by 500 paise"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 2,
+      "elapsed_ms": 39.36
+    },
+    {
+      "variant": "seeded_018",
+      "defects": [
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 5, detail rows 4",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 2 span 2x30 -> 1x20 at 42+877",
+          "markers": [
+            "1x20",
+            "42+877"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 4,
+      "elapsed_ms": 35.05
+    },
+    {
+      "variant": "seeded_019",
+      "defects": [
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 82+500",
+          "markers": [
+            "82+500",
+            "82500"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 2,
+      "elapsed_ms": 33.29
+    },
+    {
+      "variant": "seeded_020",
+      "defects": [
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 6, detail rows 4",
+          "markers": [
+            "\"declared_total\": 6"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 2 (20+252) omitted",
+          "markers": [
+            "20+252",
+            "20252"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Design speed compliance: cited 79.5 breaches limit [80.0]",
+          "markers": [
+            "\"cited_value\": \"79.5\"",
+            "Design speed compliance"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 5,
+      "elapsed_ms": 31.79
+    },
+    {
+      "variant": "seeded_021",
+      "defects": [
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 74+500",
+          "markers": [
+            "74+500",
+            "74500"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 8,
+      "elapsed_ms": 32.86
+    },
+    {
+      "variant": "seeded_022",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 31.27
+    },
+    {
+      "variant": "seeded_023",
+      "defects": [
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 3 (37+640) omitted",
+          "markers": [
+            "37+640",
+            "37640"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 6, detail rows 4",
+          "markers": [
+            "\"declared_total\": 6"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 75+500",
+          "markers": [
+            "38+543",
+            "38543"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 7,
+      "elapsed_ms": 34.38
+    },
+    {
+      "variant": "seeded_024",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 27.53
+    },
+    {
+      "variant": "seeded_025",
+      "defects": [
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 2 (21+820) omitted",
+          "markers": [
+            "21+820",
+            "21820"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 1 span 3x30 -> 1x20 at 20+529",
+          "markers": [
+            "1x20",
+            "20+529"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 6,
+      "elapsed_ms": 40.8
+    },
+    {
+      "variant": "seeded_026",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 48.54
+    },
+    {
+      "variant": "seeded_027",
+      "defects": [
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 88+500",
+          "markers": [
+            "88+500",
+            "88500"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Carriageway width compliance: cited 6.5 breaches limit [7.0]",
+          "markers": [
+            "\"cited_value\": \"6.5\"",
+            "Carriageway width compliance"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 3,
+      "elapsed_ms": 43.62
+    },
+    {
+      "variant": "seeded_028",
+      "defects": [
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 2 span 1x16 -> 1x20 at 40+346",
+          "markers": [
+            "1x20",
+            "40+346"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 2 amount 6600.0 -> 6605.0 (qty 6 x rate 1100)",
+          "markers": [
+            "\"source_amount\": \"6605.00\""
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 5,
+      "elapsed_ms": 31.35
+    },
+    {
+      "variant": "seeded_029",
+      "defects": [
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 2 chainage 28+821 -> 28+831",
+          "markers": [
+            "28+821",
+            "28821",
+            "28+831",
+            "28831"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 10.0 to 8710.0",
+          "markers": [
+            "\"delta_paise\": 1000",
+            "by 1000 paise"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 77+500",
+          "markers": [
+            "77+500",
+            "77500"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 9,
+      "elapsed_ms": 32.62
+    },
+    {
+      "variant": "seeded_030",
+      "defects": [
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 84+500",
+          "markers": [
+            "84+500",
+            "84500"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 6,
+      "elapsed_ms": 33.11
+    },
+    {
+      "variant": "seeded_031",
+      "defects": [
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 83+500",
+          "markers": [
+            "83+500",
+            "83500"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 3 span 3x30 -> 1x20 at 43+669",
+          "markers": [
+            "1x20",
+            "43+669"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Carriageway width compliance: cited 6.0 breaches limit [7.0]",
+          "markers": [
+            "\"cited_value\": \"6.0\"",
+            "Carriageway width compliance"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 10,
+      "elapsed_ms": 32.69
+    },
+    {
+      "variant": "seeded_032",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 27.91
+    },
+    {
+      "variant": "seeded_033",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 74+500",
+          "markers": [
+            "74+500",
+            "74500"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 4,
+      "elapsed_ms": 31.8
+    },
+    {
+      "variant": "seeded_034",
+      "defects": [
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 0.01 to 10800.01",
+          "markers": [
+            "\"delta_paise\": 1",
+            "by 1 paise"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 2 chainage 23+467 -> 23+492",
+          "markers": [
+            "23+467",
+            "23467",
+            "23+492",
+            "23492"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 1 amount 3000.0 -> 3000.05 (qty 3.0 x rate 1000)",
+          "markers": [
+            "\"source_amount\": \"3000.05\""
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 3,
+      "elapsed_ms": 31.24
+    },
+    {
+      "variant": "seeded_035",
+      "defects": [
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 3 (36+522) omitted",
+          "markers": [
+            "36+522",
+            "36522"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 6, detail rows 4",
+          "markers": [
+            "\"declared_total\": 6"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 6,
+      "elapsed_ms": 31.77
+    },
+    {
+      "variant": "seeded_036",
+      "defects": [
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 10.0 to 13210.0",
+          "markers": [
+            "\"delta_paise\": 1000",
+            "by 1000 paise"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 4, detail rows 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 2 amount 8400.0 -> 8400.05 (qty 6 x rate 1400)",
+          "markers": [
+            "\"source_amount\": \"8400.05\""
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 3,
+      "elapsed_ms": 32.77
+    },
+    {
+      "variant": "seeded_037",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 32.37
+    },
+    {
+      "variant": "seeded_038",
+      "defects": [
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 2 (34+297) omitted",
+          "markers": [
+            "34+297",
+            "34297"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 0.05 to 10800.05",
+          "markers": [
+            "\"delta_paise\": 5",
+            "by 5 paise"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 3,
+      "elapsed_ms": 32.47
+    },
+    {
+      "variant": "seeded_039",
+      "defects": [
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Ruling gradient compliance: cited 4.3 breaches limit [3.3]",
+          "markers": [
+            "\"cited_value\": \"4.3\"",
+            "Ruling gradient compliance"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 2 chainage 12+431 -> 12+456",
+          "markers": [
+            "12+431",
+            "12431",
+            "12+456",
+            "12456"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 2,
+      "elapsed_ms": 32.09
+    },
+    {
+      "variant": "seeded_040",
+      "defects": [
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 5, detail rows 4",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 35.38
+    },
+    {
+      "variant": "seeded_041",
+      "defects": [
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 1 amount 4000.0 -> 4001.0 (qty 4.0 x rate 1000)",
+          "markers": [
+            "\"source_amount\": \"4001.00\""
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 34.09
+    },
+    {
+      "variant": "seeded_042",
+      "defects": [
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 5, detail rows 3",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 3 (40+853) omitted",
+          "markers": [
+            "40+853",
+            "40853"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 6,
+      "elapsed_ms": 31.33
+    },
+    {
+      "variant": "seeded_043",
+      "defects": [
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 5, detail rows 3",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 6, main report declares 5",
+          "markers": [
+            "\"declared_total\": 6"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 33.49
+    },
+    {
+      "variant": "seeded_044",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 30.15
+    },
+    {
+      "variant": "seeded_045",
+      "defects": [
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 79+500",
+          "markers": [
+            "79+500",
+            "79500"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 6,
+      "elapsed_ms": 33.15
+    },
+    {
+      "variant": "seeded_046",
+      "defects": [
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Design speed compliance: cited 79.0 breaches limit [80.0]",
+          "markers": [
+            "\"cited_value\": \"79.0\"",
+            "Design speed compliance"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 33.19
+    },
+    {
+      "variant": "seeded_047",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 42.71
+    },
+    {
+      "variant": "seeded_048",
+      "defects": [
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Design speed compliance: cited 78.0 breaches limit [80.0]",
+          "markers": [
+            "\"cited_value\": \"78.0\"",
+            "Design speed compliance"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 6, detail rows 4",
+          "markers": [
+            "\"declared_total\": 6"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 3 chainage 13+866 -> 13+871",
+          "markers": [
+            "13+866",
+            "13866",
+            "13+871",
+            "13871"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 3,
+      "elapsed_ms": 44.06
+    },
+    {
+      "variant": "seeded_049",
+      "defects": [
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 5.0 to 7505.0",
+          "markers": [
+            "\"delta_paise\": 500",
+            "by 500 paise"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 3 (27+135) omitted",
+          "markers": [
+            "27+135",
+            "27135"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 9,
+      "elapsed_ms": 46.76
+    },
+    {
+      "variant": "seeded_050",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 25.05
+    },
+    {
+      "variant": "seeded_051",
+      "defects": [
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 3 (39+745) omitted",
+          "markers": [
+            "39+745",
+            "39745"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 75+500",
+          "markers": [
+            "40+383",
+            "40383"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 6,
+      "elapsed_ms": 34.24
+    },
+    {
+      "variant": "seeded_052",
+      "defects": [
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 2 amount 5200.0 -> 5205.0 (qty 4 x rate 1300)",
+          "markers": [
+            "\"source_amount\": \"5205.00\""
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 5, detail rows 3",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 3 span 2x30 -> 1x20 at 34+836",
+          "markers": [
+            "1x20",
+            "34+836"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 5,
+      "elapsed_ms": 33.09
+    },
+    {
+      "variant": "seeded_053",
+      "defects": [
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 0.05 to 9000.05",
+          "markers": [
+            "\"delta_paise\": 5",
+            "by 5 paise"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 5, detail rows 3",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 2 (22+304) omitted",
+          "markers": [
+            "22+304",
+            "22304"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 3,
+      "elapsed_ms": 32.54
+    },
+    {
+      "variant": "seeded_054",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 4, detail rows 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 3 span 3x30 -> 1x20 at 46+127",
+          "markers": [
+            "1x20",
+            "46+127"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 8,
+      "elapsed_ms": 36.0
+    },
+    {
+      "variant": "seeded_055",
+      "defects": [
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 1 amount 2500.0 -> 2500.01 (qty 2.5 x rate 1000)",
+          "markers": [
+            "\"source_amount\": \"2500.01\""
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 90+500",
+          "markers": [
+            "90+500",
+            "90500"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 6, detail rows 4",
+          "markers": [
+            "\"declared_total\": 6"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 9,
+      "elapsed_ms": 34.03
+    },
+    {
+      "variant": "seeded_056",
+      "defects": [
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 3 (52+104) omitted",
+          "markers": [
+            "52+104",
+            "52104"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 2 chainage 51+629 -> 51+639",
+          "markers": [
+            "51+629",
+            "51629",
+            "51+639",
+            "51639"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 7,
+      "elapsed_ms": 34.18
+    },
+    {
+      "variant": "seeded_057",
+      "defects": [
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 4, detail rows 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 74+500",
+          "markers": [
+            "74+500",
+            "74500"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 4,
+      "elapsed_ms": 33.63
+    },
+    {
+      "variant": "seeded_058",
+      "defects": [
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 2 (42+294) omitted",
+          "markers": [
+            "42+294",
+            "42294"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 6,
+      "elapsed_ms": 38.07
+    },
+    {
+      "variant": "seeded_059",
+      "defects": [
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 4, detail rows 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 2 amount 8400.0 -> 8400.05 (qty 6 x rate 1400)",
+          "markers": [
+            "\"source_amount\": \"8400.05\""
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 2,
+      "elapsed_ms": 34.87
+    },
+    {
+      "variant": "seeded_060",
+      "defects": [
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 3 span 1x20 -> 2x30 at 59+411",
+          "markers": [
+            "2x30",
+            "59+411"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 4, detail rows 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 6,
+      "elapsed_ms": 39.37
+    },
+    {
+      "variant": "seeded_061",
+      "defects": [
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 70+500",
+          "markers": [
+            "70+500",
+            "70500"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 5, main report declares 4",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 10,
+      "elapsed_ms": 40.2
+    },
+    {
+      "variant": "seeded_062",
+      "defects": [
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 2 chainage 16+761 -> 16+766",
+          "markers": [
+            "16+761",
+            "16761",
+            "16+766",
+            "16766"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 74+500",
+          "markers": [
+            "74+500",
+            "74500"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 3 span 3x30 -> 1x20 at 17+626",
+          "markers": [
+            "1x20",
+            "17+626"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 9,
+      "elapsed_ms": 33.56
+    },
+    {
+      "variant": "seeded_063",
+      "defects": [
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 2 (13+756) omitted",
+          "markers": [
+            "13+756",
+            "13756"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 3 span 2x30 -> 1x20 at 14+847",
+          "markers": [
+            "1x20",
+            "14+847"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 5,
+      "elapsed_ms": 32.5
+    },
+    {
+      "variant": "seeded_064",
+      "defects": [
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Ruling gradient compliance: cited 5.3 breaches limit [3.3]",
+          "markers": [
+            "\"cited_value\": \"5.3\"",
+            "Ruling gradient compliance"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 2 span 3x30 -> 1x20 at 30+542",
+          "markers": [
+            "1x20",
+            "30+542"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 6,
+      "elapsed_ms": 36.13
+    },
+    {
+      "variant": "seeded_065",
+      "defects": [
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 3 span 1x16 -> 1x20 at 58+517",
+          "markers": [
+            "1x20",
+            "58+517"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 5,
+      "elapsed_ms": 35.47
+    },
+    {
+      "variant": "seeded_066",
+      "defects": [
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Ruling gradient compliance: cited 4.3 breaches limit [3.3]",
+          "markers": [
+            "\"cited_value\": \"4.3\"",
+            "Ruling gradient compliance"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 2 span 3x30 -> 1x20 at 61+867",
+          "markers": [
+            "1x20",
+            "61+867"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 4,
+      "elapsed_ms": 31.32
+    },
+    {
+      "variant": "seeded_067",
+      "defects": [
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 0.05 to 9500.05",
+          "markers": [
+            "\"delta_paise\": 5",
+            "by 5 paise"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 5, main report declares 4",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 2,
+      "elapsed_ms": 32.38
+    },
+    {
+      "variant": "seeded_068",
+      "defects": [
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 0.01 to 6800.01",
+          "markers": [
+            "\"delta_paise\": 1",
+            "by 1 paise"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 32.27
+    },
+    {
+      "variant": "seeded_069",
+      "defects": [
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 4, detail rows 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 30.6
+    },
+    {
+      "variant": "seeded_070",
+      "defects": [
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 4 chainage 58+144 -> 58+149",
+          "markers": [
+            "58+144",
+            "58144",
+            "58+149",
+            "58149"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 1 span 2x30 -> 1x20 at 55+334",
+          "markers": [
+            "1x20",
+            "55+334"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 5,
+      "elapsed_ms": 34.16
+    },
+    {
+      "variant": "seeded_071",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 45.56
+    },
+    {
+      "variant": "seeded_072",
+      "defects": [
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 3 span 1x16 -> 1x20 at 46+394",
+          "markers": [
+            "1x20",
+            "46+394"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 77+500",
+          "markers": [
+            "77+500",
+            "77500"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 2 (45+490) omitted",
+          "markers": [
+            "45+490",
+            "45490"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 5,
+      "elapsed_ms": 70.13
+    },
+    {
+      "variant": "seeded_073",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 5, main report declares 4",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 1 amount 4800.0 -> 4805.0 (qty 4.0 x rate 1200)",
+          "markers": [
+            "\"source_amount\": \"4805.00\""
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 10.0 to 9315.0",
+          "markers": [
+            "\"delta_paise\": 1000",
+            "by 1000 paise"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 3,
+      "elapsed_ms": 32.49
+    },
+    {
+      "variant": "seeded_074",
+      "defects": [
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Ruling gradient compliance: cited 4.3 breaches limit [3.3]",
+          "markers": [
+            "\"cited_value\": \"4.3\"",
+            "Ruling gradient compliance"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 31.84
+    },
+    {
+      "variant": "seeded_075",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 29.67
+    },
+    {
+      "variant": "seeded_076",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 2 (62+672) omitted",
+          "markers": [
+            "62+672",
+            "62672"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 4,
+      "elapsed_ms": 32.91
+    },
+    {
+      "variant": "seeded_077",
+      "defects": [
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 5.0 to 7305.0",
+          "markers": [
+            "\"delta_paise\": 500",
+            "by 500 paise"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 32.67
+    },
+    {
+      "variant": "seeded_078",
+      "defects": [
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Ruling gradient compliance: cited 3.8 breaches limit [3.3]",
+          "markers": [
+            "\"cited_value\": \"3.8\"",
+            "Ruling gradient compliance"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 1 span 1x20 -> 2x30 at 55+145",
+          "markers": [
+            "2x30",
+            "55+145"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 10.0 to 6310.0",
+          "markers": [
+            "\"delta_paise\": 1000",
+            "by 1000 paise"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 5,
+      "elapsed_ms": 33.26
+    },
+    {
+      "variant": "seeded_079",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 26.22
+    },
+    {
+      "variant": "seeded_080",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 32.38
+    },
+    {
+      "variant": "seeded_081",
+      "defects": [
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 2 amount 8400.0 -> 8401.0 (qty 6 x rate 1400)",
+          "markers": [
+            "\"source_amount\": \"8401.00\""
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 5, detail rows 3",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Ruling gradient compliance: cited 3.8 breaches limit [3.3]",
+          "markers": [
+            "\"cited_value\": \"3.8\"",
+            "Ruling gradient compliance"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 3,
+      "elapsed_ms": 47.18
+    },
+    {
+      "variant": "seeded_082",
+      "defects": [
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 5.0 to 6305.0",
+          "markers": [
+            "\"delta_paise\": 500",
+            "by 500 paise"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 2 chainage 16+595 -> 16+600",
+          "markers": [
+            "16+595",
+            "16595",
+            "16+600",
+            "16600"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 2,
+      "elapsed_ms": 38.82
+    },
+    {
+      "variant": "seeded_083",
+      "defects": [
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 3 (28+862) omitted",
+          "markers": [
+            "28+862",
+            "28862"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 2 chainage 27+719 -> 27+724",
+          "markers": [
+            "27+719",
+            "27719",
+            "27+724",
+            "27724"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 5,
+      "elapsed_ms": 43.22
+    },
+    {
+      "variant": "seeded_084",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 0.01 to 9500.01",
+          "markers": [
+            "\"delta_paise\": 1",
+            "by 1 paise"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 2,
+      "elapsed_ms": 32.43
+    },
+    {
+      "variant": "seeded_085",
+      "defects": [
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 6, detail rows 4",
+          "markers": [
+            "\"declared_total\": 6"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Design speed compliance: cited 79.5 breaches limit [80.0]",
+          "markers": [
+            "\"cited_value\": \"79.5\"",
+            "Design speed compliance"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 2,
+      "elapsed_ms": 33.57
+    },
+    {
+      "variant": "seeded_086",
+      "defects": [
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 2 amount 3600.0 -> 3600.05 (qty 4 x rate 900)",
+          "markers": [
+            "\"source_amount\": \"3600.05\""
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 32.75
+    },
+    {
+      "variant": "seeded_087",
+      "defects": [
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 83+500",
+          "markers": [
+            "83+500",
+            "83500"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 8,
+      "elapsed_ms": 34.42
+    },
+    {
+      "variant": "seeded_088",
+      "defects": [
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 3 (47+846) omitted",
+          "markers": [
+            "47+846",
+            "47846"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 10.0 to 6310.0",
+          "markers": [
+            "\"delta_paise\": 1000",
+            "by 1000 paise"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Carriageway width compliance: cited 6.5 breaches limit [7.0]",
+          "markers": [
+            "\"cited_value\": \"6.5\"",
+            "Carriageway width compliance"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 8,
+      "elapsed_ms": 30.8
+    },
+    {
+      "variant": "seeded_089",
+      "defects": [
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 2 span 1x16 -> 1x20 at 30+558",
+          "markers": [
+            "1x20",
+            "30+558"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 5,
+      "elapsed_ms": 35.37
+    },
+    {
+      "variant": "seeded_090",
+      "defects": [
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 3 chainage 40+599 -> 40+624",
+          "markers": [
+            "40+599",
+            "40599",
+            "40+624",
+            "40624"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 38.34
+    },
+    {
+      "variant": "seeded_091",
+      "defects": [
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 0.01 to 8000.01",
+          "markers": [
+            "\"delta_paise\": 1",
+            "by 1 paise"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 44.15
+    },
+    {
+      "variant": "seeded_092",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 62.21
+    },
+    {
+      "variant": "seeded_093",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 27.65
+    },
+    {
+      "variant": "seeded_094",
+      "defects": [
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 0.05 to 8400.05",
+          "markers": [
+            "\"delta_paise\": 5",
+            "by 5 paise"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 34.81
+    },
+    {
+      "variant": "seeded_095",
+      "defects": [
+        {
+          "defect_type": "boq_stated_total_drift",
+          "expected_checks": [
+            "R-BOQ-02"
+          ],
+          "detail": "stated total drifted by 0.01 to 10600.01",
+          "markers": [
+            "\"delta_paise\": 1",
+            "by 1 paise"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 34.53
+    },
+    {
+      "variant": "seeded_096",
+      "defects": [
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 2 chainage 24+587 -> 24+592",
+          "markers": [
+            "24+587",
+            "24587",
+            "24+592",
+            "24592"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 43.62
+    },
+    {
+      "variant": "seeded_097",
+      "defects": [
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 3 span 2x30 -> 1x20 at 38+259",
+          "markers": [
+            "1x20",
+            "38+259"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 73+500",
+          "markers": [
+            "73+500",
+            "73500"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 9,
+      "elapsed_ms": 33.59
+    },
+    {
+      "variant": "seeded_098",
+      "defects": [
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 6, detail rows 4",
+          "markers": [
+            "\"declared_total\": 6"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 33.2
+    },
+    {
+      "variant": "seeded_099",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 29.27
+    },
+    {
+      "variant": "seeded_100",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 5, main report declares 4",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 3 span 3x30 -> 1x20 at 45+160",
+          "markers": [
+            "1x20",
+            "45+160"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 6,
+      "elapsed_ms": 53.64
+    },
+    {
+      "variant": "seeded_101",
+      "defects": [
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 2 amount 3900.0 -> 3901.0 (qty 3 x rate 1300)",
+          "markers": [
+            "\"source_amount\": \"3901.00\""
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 38.74
+    },
+    {
+      "variant": "seeded_102",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 1 amount 2000.0 -> 2000.05 (qty 2.5 x rate 800)",
+          "markers": [
+            "\"source_amount\": \"2000.05\""
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 2,
+      "elapsed_ms": 47.96
+    },
+    {
+      "variant": "seeded_103",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 26.89
+    },
+    {
+      "variant": "seeded_104",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 26.39
+    },
+    {
+      "variant": "seeded_105",
+      "defects": [
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 3 chainage 18+733 -> 18+738",
+          "markers": [
+            "18+733",
+            "18733",
+            "18+738",
+            "18738"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 40.16
+    },
+    {
+      "variant": "seeded_106",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 5, main report declares 4",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 43.11
+    },
+    {
+      "variant": "seeded_107",
+      "defects": [
+        {
+          "defect_type": "declared_count_lie",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "main report declares 6, detail rows 4",
+          "markers": [
+            "\"declared_total\": 6"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 32.17
+    },
+    {
+      "variant": "seeded_108",
+      "defects": [
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 1 span 2x30 -> 1x20 at 28+694",
+          "markers": [
+            "1x20",
+            "28+694"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 3,
+      "elapsed_ms": 32.58
+    },
+    {
+      "variant": "seeded_109",
+      "defects": [
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 4 span 1x20 -> 2x30 at 60+889",
+          "markers": [
+            "2x30",
+            "60+889"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 3,
+      "elapsed_ms": 34.45
+    },
+    {
+      "variant": "seeded_110",
+      "defects": [
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 1 amount 2000.0 -> 2000.01 (qty 2.0 x rate 1000)",
+          "markers": [
+            "\"source_amount\": \"2000.01\""
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 2,
+      "elapsed_ms": 33.22
+    },
+    {
+      "variant": "seeded_111",
+      "defects": [
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 89+500",
+          "markers": [
+            "89+500",
+            "89500"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 3 (17+312) omitted",
+          "markers": [
+            "17+312",
+            "17312"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 2 chainage 16+819 -> 16+829",
+          "markers": [
+            "16+819",
+            "16819",
+            "16+829",
+            "16829"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 3,
+      "elapsed_ms": 37.53
+    },
+    {
+      "variant": "seeded_112",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 5, main report declares 4",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 3 span 1x16 -> 1x20 at 26+661",
+          "markers": [
+            "1x20",
+            "26+661"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 4,
+      "elapsed_ms": 44.65
+    },
+    {
+      "variant": "seeded_113",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 5, main report declares 4",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 47.31
+    },
+    {
+      "variant": "seeded_114",
+      "defects": [
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 3 chainage 23+469 -> 23+474",
+          "markers": [
+            "23+469",
+            "23469",
+            "23+474",
+            "23474"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 2 amount 3600.0 -> 3600.01 (qty 4 x rate 900)",
+          "markers": [
+            "\"source_amount\": \"3600.01\""
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 2,
+      "elapsed_ms": 34.9
+    },
+    {
+      "variant": "seeded_115",
+      "defects": [
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 4 (38+187) omitted",
+          "markers": [
+            "38+187",
+            "38187"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 5, main report declares 4",
+          "markers": [
+            "\"declared_total\": 5"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "phantom_structure",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "phantom schedule row at 84+500",
+          "markers": [
+            "84+500",
+            "84500"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 5,
+      "elapsed_ms": 37.04
+    },
+    {
+      "variant": "seeded_116",
+      "defects": [
+        {
+          "defect_type": "spec_violation",
+          "expected_checks": [
+            "R-CODE-01"
+          ],
+          "detail": "Carriageway width compliance: cited 6.5 breaches limit [7.0]",
+          "markers": [
+            "\"cited_value\": \"6.5\"",
+            "Carriageway width compliance"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "structure_omission",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "schedule row 2 (28+755) omitted",
+          "markers": [
+            "28+755",
+            "28755"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "span_conflict",
+          "expected_checks": [
+            "R-ST-01",
+            "R-CH-01"
+          ],
+          "detail": "row 1 span 2x30 -> 1x20 at 27+514",
+          "markers": [
+            "1x20",
+            "27+514"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 8,
+      "elapsed_ms": 32.99
+    },
+    {
+      "variant": "seeded_117",
+      "defects": [
+        {
+          "defect_type": "cross_doc_count_conflict",
+          "expected_checks": [
+            "R-CNT-01"
+          ],
+          "detail": "schedule declares 4, main report declares 3",
+          "markers": [
+            "\"declared_total\": 4"
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "boq_amount_drift",
+          "expected_checks": [
+            "R-BOQ-01"
+          ],
+          "detail": "BOQ item 1 amount 3600.0 -> 3605.0 (qty 3.0 x rate 1200)",
+          "markers": [
+            "\"source_amount\": \"3605.00\""
+          ],
+          "detected": true
+        },
+        {
+          "defect_type": "chainage_drift",
+          "expected_checks": [
+            "R-CH-01"
+          ],
+          "detail": "row 2 chainage 60+578 -> 60+588",
+          "markers": [
+            "60+578",
+            "60578",
+            "60+588",
+            "60588"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 3,
+      "elapsed_ms": 32.43
+    },
+    {
+      "variant": "seeded_118",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 26.66
+    },
+    {
+      "variant": "seeded_119",
+      "defects": [
+        {
+          "defect_type": "scanned_page",
+          "expected_checks": [
+            "R-TXT-01"
+          ],
+          "detail": "schedule PDF flattened to an image-only scan (no text layer)",
+          "markers": [
+            "Eval Technical Schedule.pdf",
+            "text layer"
+          ],
+          "detected": true
+        }
+      ],
+      "findings_count": 1,
+      "elapsed_ms": 28.7
+    }
+  ]
+}

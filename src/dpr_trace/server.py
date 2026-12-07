@@ -69,6 +69,7 @@ SPAN_RULE_PACK_PATH = PROJECT_DIR / "config" / "rules" / "r-st-01.yaml"
 COVERAGE_RULE_PACK_PATH = PROJECT_DIR / "config" / "rules" / "r-cov-01.yaml"
 PRESENCE_RULE_PACK_PATH = PROJECT_DIR / "config" / "rules" / "r-pr-01.yaml"
 COUNT_RULE_PACK_PATH = PROJECT_DIR / "config" / "rules" / "r-cnt-01.yaml"
+SPEC_RULE_PACK_PATH = PROJECT_DIR / "config" / "rules" / "r-code-01.yaml"
 BOQ_INTEGRITY_RULE_PACK_PATH = PROJECT_DIR / "config" / "rules" / "r-boq-02.yaml"
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
@@ -99,6 +100,7 @@ def _configs() -> dict[str, Any]:
         "coverage_rule_config": None,
         "presence_rule_config": None,
         "count_rule_config": None,
+        "spec_rule_config": None,
     }
     if scope_manifest.get("boq_check"):
         configs["boq_rule_config"] = load_boq_rule(BOQ_RULE_PACK_PATH)
@@ -116,6 +118,8 @@ def _configs() -> dict[str, Any]:
         configs["presence_rule_config"] = load_boq_rule(PRESENCE_RULE_PACK_PATH)
     if scope_manifest.get("declared_count_checks"):
         configs["count_rule_config"] = load_boq_rule(COUNT_RULE_PACK_PATH)
+    if scope_manifest.get("spec_checks"):
+        configs["spec_rule_config"] = load_boq_rule(SPEC_RULE_PACK_PATH)
     return configs
 
 
@@ -698,6 +702,7 @@ async def validate(
             coverage_rule_config=cfg["coverage_rule_config"],
             presence_rule_config=cfg["presence_rule_config"],
             count_rule_config=cfg["count_rule_config"],
+            spec_rule_config=cfg["spec_rule_config"],
         )
     except Exception as exc:
         raise HTTPException(

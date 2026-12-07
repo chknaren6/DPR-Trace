@@ -29,6 +29,7 @@ from dpr_trace.provenance import sha256_bytes
 from dpr_trace.rules.coverage import assess_table_coverage
 from dpr_trace.rules.declared_counts import assess_declared_count_group
 from dpr_trace.rules.boq_integrity import assess_boq_integrity
+from dpr_trace.rules.spec_compliance import assess_spec_check
 from dpr_trace.rules.structure import compare_span
 from dpr_trace.rules.severity_policy import (
     SEVERITY_POLICY_VERSION,
@@ -65,6 +66,7 @@ def run_configured_validation(
     coverage_rule_config: dict[str, Any] | None = None,
     presence_rule_config: dict[str, Any] | None = None,
     count_rule_config: dict[str, Any] | None = None,
+    spec_rule_config: dict[str, Any] | None = None,
 ) -> ValidationBundle:
     """Run the configured comparisons after source role/hash/page verification."""
     sources_by_id = {
@@ -402,8 +404,53 @@ def run_configured_validation(
             results.extend(integrity.results)
             findings.extend(integrity.findings)
 
+    readability_roles = scope_manifest.get("readability_checks")
+    if readability_roles:
+        wanted = set(source_roles) if readability_roles == "all" else set(
+            readability_roles
+        )
+        for role in sorted(wanted & set(source_roles)):
+            source = source_by_role.get(role)
+            if source is None:
+                continue
+            results.append(_readability_result(
+                run, source, source_content_by_id[source.source_file_id]
+            ))
+
+    for spec_check in scope_manifest.get("spec_checks", []):
+        spec_source = source_by_role.get(str(spec_check.get("role") or ""))
+        if spec_source is None:
+            results.append(_not_assessed_result(
+                run=run,
+                rule_config=spec_rule_config or {"rule_id": "R-CODE-01", "version": "1.0.0"},
+                reason="SPEC_ROLE_UNCONFIGURED",
+                summary=(
+                    f"{spec_check.get('label', spec_check.get('check_id', 'Spec check'))}: "
+                    f"NOT_ASSESSED — role {spec_check.get('role')!r} is not in this run."
+                ),
+                evidence_ids=(),
+                details={"spec_check": True, "spec": spec_check},
+            ))
+            continue
+        spec_outcome = assess_spec_check(
+            run,
+            spec_check,
+            spec_source,
+            source_content_by_id[spec_source.source_file_id],
+            spec_rule_config or {},
+        )
+        evidence_by_id.update({item.evidence_id: item for item in spec_outcome.evidence})
+        results.extend(spec_outcome.results)
+        findings.extend(spec_outcome.findings)
+
+    configured_spec_ids = {
+        str(spec.get("check_id") or spec.get("rule_id") or "R-CODE-01")
+        for spec in scope_manifest.get("spec_checks", [])
+    }
     for coverage_spec in scope_manifest.get("coverage_only_checks", []):
         if boq_source is not None and coverage_spec.get("check_id") == "R-BOQ-01":
+            continue
+        if coverage_spec.get("check_id") in configured_spec_ids:
             continue
         results.append(_coverage_result(run, coverage_spec))
 
@@ -679,6 +726,52 @@ def _not_assessed_result(
         summary=summary,
         details=details,
         not_assessed_reason=reason,
+    )
+
+
+def _readability_result(run: CheckRun, source: SourceFile, content: bytes) -> CheckRunResult:
+    """R-TXT-01: every configured source page must carry a usable text layer."""
+    from dpr_trace.extractors.pdf import scan_text_layer  # noqa: PLC0415
+
+    scan = scan_text_layer(content)
+    unreadable = scan["unreadable_pages"]
+    details = {
+        "readability_check": True,
+        "source": source.file_name,
+        "page_count": scan["page_count"],
+        "unreadable_pages": unreadable,
+        "per_page": scan["pages"],
+    }
+    if unreadable:
+        return CheckRunResult(
+            result_id=f"cr_{uuid4().hex}",
+            run_id=run.run_id,
+            check_id="R-TXT-01",
+            rule_id="R-TXT-01",
+            rule_version="1.0.0",
+            outcome=CheckOutcome.FINDING,
+            evidence_ids=(),
+            summary=(
+                f"{source.file_name}: {len(unreadable)} of {scan['page_count']} pages "
+                f"have no machine-readable text layer (pages {unreadable[:5]}); "
+                "checks citing those pages cannot run until OCR or a text-layer "
+                "source is supplied."
+            ),
+            details=details,
+        )
+    return CheckRunResult(
+        result_id=f"cr_{uuid4().hex}",
+        run_id=run.run_id,
+        check_id="R-TXT-01",
+        rule_id="R-TXT-01",
+        rule_version="1.0.0",
+        outcome=CheckOutcome.PASS,
+        evidence_ids=(),
+        summary=(
+            f"{source.file_name}: all {scan['page_count']} pages carry a usable "
+            "text layer."
+        ),
+        details=details,
     )
 
 

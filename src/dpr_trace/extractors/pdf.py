@@ -16,6 +16,36 @@ def inspect_pdf(file_name: str, content: bytes) -> SourceFile:
     return source_file_from_bytes(file_name, content, page_count)
 
 
+# A page carrying fewer characters than this has no usable text layer —
+# table extraction, anchoring and citation verification cannot run on it.
+MIN_TEXT_LAYER_CHARS = 20
+
+
+def scan_text_layer(content: bytes) -> dict[str, object]:
+    """Per-page text-layer coverage — detects scanned or image-only pages.
+
+    Returns page_count, per-page {page, text_chars, has_images,
+    has_text_layer}, and the list of pages the pipeline cannot read.
+    """
+    with fitz.open(stream=content, filetype="pdf") as document:
+        pages = []
+        for index, page in enumerate(document, start=1):
+            text_chars = len(page.get_text("text").strip())
+            pages.append({
+                "page": index,
+                "text_chars": text_chars,
+                "has_images": bool(page.get_images(full=True)),
+                "has_text_layer": text_chars >= MIN_TEXT_LAYER_CHARS,
+            })
+        unreadable = [page["page"] for page in pages if not page["has_text_layer"]]
+        return {
+            "page_count": document.page_count,
+            "pages": pages,
+            "unreadable_pages": unreadable,
+            "fully_readable": not unreadable,
+        }
+
+
 def extract_page_spans(
     source_file: SourceFile,
     content: bytes,

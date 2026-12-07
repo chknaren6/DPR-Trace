@@ -2,6 +2,63 @@ schema_version: dpr-trace-scope-v1.0
 project_reference: NH-753B
 rule_pack_version: prototype-pack-v2.0
 
+readability_checks: all
+
+spec_checks:
+  - check_id: R-CODE-01
+    label: Design speed floor
+    parameter: design_speed
+    role: main_report
+    page: 26
+    anchor: "Design Speed"
+    comparator: gte
+    limit: [80]
+    unit: kmph
+    severity: Major
+    clause:
+      code: "Project requirement (scope-configured)"
+      section: "Main Report Table 6-2"
+      version: "scope-manifest-v2.0"
+      text: >-
+        Configured corridor requirement: design speed not below 80 kmph for the
+        NH-753B section. Reviewing officer confirms the governing clause text
+        and edition before the finding is issued.
+  - check_id: R-CODE-01
+    label: Alignment design speed statement
+    parameter: design_speed
+    role: main_report
+    page: 57
+    anchor: "design speed of at least"
+    comparator: gte
+    limit: [80]
+    unit: kmph
+    severity: Major
+    clause:
+      code: "Project requirement (scope-configured)"
+      section: "Main Report §15 design basis"
+      version: "scope-manifest-v2.0"
+      text: >-
+        Configured corridor requirement: the alignment design speed statement
+        must cite a floor of at least 80 kmph.
+  - check_id: R-CODE-01
+    label: Section design length sanity
+    parameter: section_length_km
+    role: main_report
+    page: 26
+    anchor: "Road Length"
+    comparator: between
+    limit: [50, 60]
+    unit: km
+    severity: Minor
+    clause:
+      code: "Project requirement (scope-configured)"
+      section: "Main Report Table 6-2"
+      version: "scope-manifest-v2.0"
+      text: >-
+        Configured corridor band: the cited section design length should lie
+        within 50-60 km for the configured NH-753B chainage span
+        (116+670 to 172+900).
+
 boq_check:
   source_inventory_id: nh753b_cost_estimate_roadworks_r4
   sheet_name: Abs-MCW(RE)
@@ -391,9 +448,3 @@ coverage_only_checks:
     label: Completeness
     reason: NO_COMPLETENESS_CHECKLIST_SUPPLIED
     summary: No source-defined completeness checklist was loaded for this run.
-  - check_id: R-CODE-01
-    rule_version: 1.0.0
-    label: Code compliance
-    reason: NO_CITED_CLAUSE_TEXT_AND_VERSION_LOADED
-    summary: No exact governing clause text and version were loaded for validation.
-    verdict_status: ABSTAINED
