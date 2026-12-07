@@ -149,7 +149,7 @@ def assess_boq_integrity(
     ]
     stated: tuple[int, Any, Decimal | None] | None = None
     try:
-        values = load_workbook(BytesIO(content), read_only=False, data_only=True)
+        values = load_workbook(BytesIO(content), read_only=True, data_only=True)
     except Exception:
         values = None
     if values is None or extraction.sheet_name not in values.sheetnames:
@@ -161,11 +161,11 @@ def assess_boq_integrity(
         ))
         return BoqIntegrityOutcome(tuple(results), tuple(findings), ())
     sheet = values[extraction.sheet_name]
-    for row_number, row in enumerate(sheet.iter_rows(values_only=True), start=1):
+    for row_number, row in enumerate(sheet.iter_rows(), start=1):
         texts = [
-            str(value).strip().casefold()
-            for value in row
-            if isinstance(value, str)
+            str(cell.value).strip().casefold()
+            for cell in row
+            if isinstance(cell.value, str)
         ]
         if not any(
             any(text == label or text.startswith(label + " ") for label in labels)
@@ -173,16 +173,16 @@ def assess_boq_integrity(
         ):
             continue
         numerics = [
-            (index, value)
-            for index, value in enumerate(row)
-            if isinstance(value, (int, float)) and not isinstance(value, bool)
+            cell
+            for cell in row
+            if isinstance(cell.value, (int, float)) and not isinstance(cell.value, bool)
         ]
         if len(numerics) != 1:
             continue
-        index, raw = numerics[0]
-        cell = sheet.cell(row_number, index + 1)
-        stated = (row_number, cell, _decimal_value(raw, cell.number_format))
+        cell = numerics[0]
+        stated = (row_number, cell, _decimal_value(cell.value, cell.number_format))
         break
+    values.close()
 
     if stated is None:
         results.append(_integrity_result(

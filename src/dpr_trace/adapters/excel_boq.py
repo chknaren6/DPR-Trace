@@ -10,6 +10,7 @@ from io import BytesIO
 from typing import Any
 
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 from dpr_trace.models import Evidence, ExtractionQuality, SourceFile
 from dpr_trace.provenance import sha256_bytes
@@ -48,8 +49,10 @@ def extract_boq_rows(
         raise ValueError("SOURCE_FILE_ID_MISMATCH")
 
     sheet_name = str(rule_config["sheet_name"])
-    formulas = load_workbook(BytesIO(content), read_only=False, data_only=False)
-    values = load_workbook(BytesIO(content), read_only=False, data_only=True)
+    # read_only streams only the iterated worksheet — a full parse of a real
+    # NHAI workbook (70+ sheets) costs seconds per open otherwise.
+    formulas = load_workbook(BytesIO(content), read_only=True, data_only=False)
+    values = load_workbook(BytesIO(content), read_only=True, data_only=True)
     try:
         if sheet_name not in formulas.sheetnames or sheet_name not in values.sheetnames:
             return BoqExtraction(sheet_name, None, (), ("WORKSHEET_NOT_FOUND",))
@@ -62,6 +65,22 @@ def extract_boq_rows(
         )
         if header_row is None:
             return BoqExtraction(sheet_name, None, (), ("REQUIRED_HEADERS_NOT_FOUND",))
+
+        # One streaming pass over the formula sheet — read-only worksheets do
+        # not support random .cell() access.
+        formula_rows = {
+            row_number: row
+            for row_number, row in enumerate(
+                formula_sheet.iter_rows(min_row=header_row + 1),
+                start=header_row + 1,
+            )
+        }
+
+        def _fcell(row_number: int, column: int | None) -> Any:
+            row = formula_rows.get(row_number)
+            if row is None or column is None or column >= len(row):
+                return None
+            return row[column]
 
         rows = []
         for row_number, value_row in enumerate(
@@ -80,30 +99,33 @@ def extract_boq_rows(
             item_value = _value_at(value_row, columns.get("item_identifier"))
             item_identifier = _display_value(item_value, "General") if item_value is not None else None
             description = str(description_value).strip()
-            quantity_cell = formula_sheet.cell(row_number, columns["quantity"] + 1)
-            rate_cell = formula_sheet.cell(row_number, columns["rate"] + 1)
-            amount_cell = formula_sheet.cell(row_number, columns["amount"] + 1)
+            quantity_cell = _fcell(row_number, columns["quantity"])
+            rate_cell = _fcell(row_number, columns["rate"])
+            amount_cell = _fcell(row_number, columns["amount"])
             q_unit_value = _value_at(value_row, columns.get("quantity_unit"))
             r_unit_value = _value_at(value_row, columns.get("rate_unit"))
 
             evidence_items = []
             cell_specs = (
-                ("quantity", quantity_cell, quantity_value, _as_text(q_unit_value)),
-                ("rate", rate_cell, rate_value, _as_text(r_unit_value)),
-                ("amount", amount_cell, amount_value, "INR"),
+                ("quantity", "quantity", quantity_cell, quantity_value, _as_text(q_unit_value)),
+                ("rate", "rate", rate_cell, rate_value, _as_text(r_unit_value)),
+                ("amount", "amount", amount_cell, amount_value, "INR"),
             )
-            for field_name, formula_cell, displayed_value, unit in cell_specs:
+            for field_name, column_key, formula_cell, displayed_value, unit in cell_specs:
                 if displayed_value is None:
                     continue
-                raw_value = _display_value(displayed_value, formula_cell.number_format)
-                normalized = _decimal_value(displayed_value, formula_cell.number_format)
+                number_format = getattr(formula_cell, "number_format", None) or "General"
+                raw_value = _display_value(displayed_value, number_format)
+                normalized = _decimal_value(displayed_value, number_format)
+                cell_value = getattr(formula_cell, "value", None)
                 formula_text = (
-                    str(formula_cell.value)
-                    if isinstance(formula_cell.value, str)
-                    and formula_cell.value.startswith("=")
+                    str(cell_value)
+                    if isinstance(cell_value, str) and cell_value.startswith("=")
                     else None
                 )
-                cell_ref = formula_cell.coordinate
+                cell_ref = getattr(formula_cell, "coordinate", None) or (
+                    f"{get_column_letter(columns[column_key] + 1)}{row_number}"
+                )
                 evidence_identity = "|".join((
                     source_file.file_hash,
                     sheet_name,
@@ -138,10 +160,14 @@ def extract_boq_rows(
                     formula_text=formula_text,
                 ))
 
-            quantity = _decimal_value(quantity_value, quantity_cell.number_format)
-            rate = _decimal_value(rate_value, rate_cell.number_format)
-            amount = _decimal_value(amount_value, amount_cell.number_format)
-            rounding_places = _number_format_places(amount_cell.number_format)
+            quantity = _decimal_value(
+                quantity_value, getattr(quantity_cell, "number_format", None))
+            rate = _decimal_value(
+                rate_value, getattr(rate_cell, "number_format", None))
+            amount = _decimal_value(
+                amount_value, getattr(amount_cell, "number_format", None))
+            rounding_places = _number_format_places(
+                getattr(amount_cell, "number_format", None))
             issues = []
             if quantity is None:
                 issues.append("QUANTITY_NOT_NUMERIC_OR_CACHED")

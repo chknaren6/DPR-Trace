@@ -1,0 +1,85 @@
+{
+  "benchmark": "pipeline_end_to_end",
+  "generated_at": "2026-12-07 00:15:58 UTC",
+  "repeats": 3,
+  "input_bytes": 9975476,
+  "input_mb": 9.51,
+  "source_pages": 138,
+  "checks_per_run": 151,
+  "evidence_records_per_run": 322,
+  "findings_per_run": 12,
+  "wall_seconds": {
+    "min": 9.437,
+    "mean": 9.657,
+    "max": 9.891
+  },
+  "throughput": {
+    "pages_per_second": 14.3,
+    "checks_per_second": 15.6,
+    "evidence_per_second": 33.3,
+    "mb_per_second": 0.99
+  },
+  "phase_seconds": {
+    "extraction_seconds": 2.538,
+    "matching_seconds": 0.006,
+    "coverage_seconds": 0.368,
+    "boq_seconds": 6.724,
+    "total_seconds": 9.636
+  },
+  "runs": [
+    {
+      "index": 0,
+      "wall_seconds": 9.437,
+      "profile": {
+        "extraction_seconds": 2.532,
+        "matching_seconds": 0.007,
+        "coverage_seconds": 0.373,
+        "boq_seconds": 6.513,
+        "total_seconds": 9.424,
+        "tables_extracted": 22,
+        "rows_extracted": 249,
+        "results_count": 151,
+        "source_pages": 138
+      },
+      "results": 151,
+      "evidence": 322,
+      "findings": 12
+    },
+    {
+      "index": 1,
+      "wall_seconds": 9.891,
+      "profile": {
+        "extraction_seconds": 2.615,
+        "matching_seconds": 0.008,
+        "coverage_seconds": 0.364,
+        "boq_seconds": 6.896,
+        "total_seconds": 9.882,
+        "tables_extracted": 22,
+        "rows_extracted": 249,
+        "results_count": 151,
+        "source_pages": 138
+      },
+      "results": 151,
+      "evidence": 322,
+      "findings": 12
+    },
+    {
+      "index": 2,
+      "wall_seconds": 9.644,
+      "profile": {
+        "extraction_seconds": 2.538,
+        "matching_seconds": 0.006,
+        "coverage_seconds": 0.368,
+        "boq_seconds": 6.724,
+        "total_seconds": 9.636,
+        "tables_extracted": 22,
+        "rows_extracted": 249,
+        "results_count": 151,
+        "source_pages": 138
+      },
+      "results": 151,
+      "evidence": 322,
+      "findings": 12
+    }
+  ]
+}
