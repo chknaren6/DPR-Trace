@@ -30,6 +30,14 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from dpr_trace.adapters.drawing_scan import scan_drawing_page
+from dpr_trace.assurance import workflow
+from dpr_trace.assurance.cockpit import build_assurance, build_sampling
+from dpr_trace.assurance.engagement import load_engagement_config
+from dpr_trace.assurance.materiality import compute_materiality
+from dpr_trace.assurance.report import render_factual_findings_pdf
+from dpr_trace.assurance.rollforward import compare_runs
+from dpr_trace.assurance.seal import content_seal, inclusion_proof
+from dpr_trace.assurance.workpaper import build_workpaper
 from dpr_trace.configuration import (
     load_boq_rule,
     load_validation_configuration,
@@ -51,11 +59,14 @@ from dpr_trace.provenance import source_file_from_bytes
 from dpr_trace.reconciliation import absence_proof, build_reconciliation
 from dpr_trace.stats import run_stats
 from dpr_trace.storage import (
+    FileLockedError,
+    list_governance_events,
     list_recent_runs,
     load_review_package,
     record_review_decision,
     save_validation_bundle,
     search_evidence,
+    verify_governance_chain,
 )
 from dpr_trace.validation import run_configured_validation
 
@@ -71,6 +82,7 @@ PRESENCE_RULE_PACK_PATH = PROJECT_DIR / "config" / "rules" / "r-pr-01.yaml"
 COUNT_RULE_PACK_PATH = PROJECT_DIR / "config" / "rules" / "r-cnt-01.yaml"
 SPEC_RULE_PACK_PATH = PROJECT_DIR / "config" / "rules" / "r-code-01.yaml"
 BOQ_INTEGRITY_RULE_PACK_PATH = PROJECT_DIR / "config" / "rules" / "r-boq-02.yaml"
+ENGAGEMENT_CONFIG_PATH = PROJECT_DIR / "config" / "engagement.yaml"
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
 app = FastAPI(title="DPR Trace Console", docs_url=None, redoc_url=None)
@@ -79,6 +91,7 @@ _PACKAGE_CACHE: dict[str, dict] = {}
 _UPLOADED_CONTENT: dict[str, bytes] = {}
 _SOURCE_PATH_CACHE: dict[str, Path | None] = {}
 _NARRATION_CACHE: dict[tuple[str, str], dict] = {}
+_ASSURANCE_CACHE: dict[str, dict] = {}
 
 
 def _json(payload: Any) -> JSONResponse:
@@ -411,9 +424,11 @@ def decision(
             str(payload.get("reason", "")),
             actor_label=str(payload.get("actor") or "Prototype demo reviewer"),
         )
+    except FileLockedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    _PACKAGE_CACHE.pop(run_id, None)
+    _invalidate(run_id)
     return _json({"event_id": event_id})
 
 
@@ -535,7 +550,8 @@ def export_pdf(run_id: str) -> Response:
 def proof_zip(run_id: str) -> Response:
     pkg = _get_package(run_id)
     stats = run_stats(pkg, _configs()["scope_manifest"])
-    data = build_proof_pack(pkg, stats)
+    view = _assurance(run_id)
+    data = build_proof_pack(pkg, stats, assurance=view, ledger=list_governance_events(DATABASE_PATH, run_id))
     return Response(
         content=data,
         media_type="application/zip",
@@ -750,6 +766,206 @@ async def drawing_scan(
             "page_count": document.page_count,
             "image": base64.b64encode(scan.image_png).decode("ascii"),
         }
+    )
+
+
+# ------------------------------------------------------------- assurance
+
+
+@lru_cache(maxsize=1)
+def _engagement() -> dict[str, Any]:
+    return load_engagement_config(ENGAGEMENT_CONFIG_PATH)
+
+
+def _invalidate(run_id: str, *, package: bool = True) -> None:
+    """Drop cached views. Governance events never change the sealed package,
+    so sign-offs, notes, responses and vouching keep the package cached."""
+    if package:
+        _PACKAGE_CACHE.pop(run_id, None)
+    _ASSURANCE_CACHE.pop(run_id, None)
+
+
+def _assurance(run_id: str) -> dict[str, Any]:
+    if run_id not in _ASSURANCE_CACHE:
+        pkg = _get_package(run_id)
+        _ASSURANCE_CACHE[run_id] = build_assurance(
+            pkg, _configs()["scope_manifest"], _engagement(),
+            list_governance_events(DATABASE_PATH, run_id),
+        )
+    return _ASSURANCE_CACHE[run_id]
+
+
+def _actor(payload: dict) -> str:
+    actor = " ".join(str(payload.get("actor") or "").split())
+    if not actor:
+        raise HTTPException(status_code=422, detail="Set your name (top right) before recording governance actions.")
+    return actor[:80]
+
+
+def _governed(run_id: str, action) -> JSONResponse:
+    seal_root = _assurance(run_id)["seal"]["root"]
+    try:
+        result = action(seal_root)
+    except FileLockedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    _invalidate(run_id, package=False)
+    return _json({"event": result, "state": _assurance(run_id)["state"]})
+
+
+@app.get("/api/engagement")
+def engagement_config() -> JSONResponse:
+    return _json(_engagement())
+
+
+@app.get("/api/runs/{run_id}/assurance")
+def assurance_overview(run_id: str) -> JSONResponse:
+    view = _assurance(run_id)
+    return _json({key: value for key, value in view.items() if key not in ("deviation",)})
+
+
+@app.get("/api/runs/{run_id}/assurance/sampling")
+def assurance_sampling(
+    run_id: str,
+    confidence: str | None = None,
+    tolerable_inr: str | None = None,
+    expected_pct: str | None = None,
+    seed: str | None = None,
+) -> JSONResponse:
+    view = _assurance(run_id)
+    overrides = {k: v for k, v in {"confidence": confidence, "tolerable_inr": tolerable_inr,
+                                   "expected_pct": expected_pct, "seed": seed}.items() if v not in (None, "")}
+    if not overrides:
+        return _json(view["sampling"])
+    try:
+        return _json(build_sampling(_get_package(run_id), _engagement(), view["materiality"],
+                                    view["state"]["vouching"], overrides))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/runs/{run_id}/assurance/what-if")
+def assurance_what_if(run_id: str, overall_pct: str = Query(...), performance_pct: str | None = None) -> JSONResponse:
+    """Materiality sensitivity: recompute OM/PM/CT for a different percentage."""
+    config = json.loads(json.dumps(_engagement()))
+    config["materiality"]["overall_pct"] = overall_pct
+    if performance_pct:
+        config["materiality"]["performance_pct"] = performance_pct
+    try:
+        materiality = compute_materiality(_get_package(run_id), config)
+    except (ArithmeticError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _json(materiality)
+
+
+@app.get("/api/runs/{run_id}/assurance/forensics")
+def assurance_forensics(run_id: str) -> JSONResponse:
+    return _json(_assurance(run_id)["forensics"])
+
+
+@app.get("/api/runs/{run_id}/ledger")
+def ledger(run_id: str) -> JSONResponse:
+    _get_package(run_id)
+    events = list_governance_events(DATABASE_PATH, run_id)
+    return _json({"events": events, "verification": _assurance(run_id)["chain"]})
+
+
+@app.get("/api/runs/{run_id}/ledger/verify")
+def ledger_verify(run_id: str) -> JSONResponse:
+    """Re-derive the seal from the stored records and replay the whole chain."""
+    _invalidate(run_id)
+    pkg = _get_package(run_id)
+    seal = content_seal(pkg)
+    events = list_governance_events(DATABASE_PATH, run_id)
+    return _json({"seal": seal, "chain": verify_governance_chain(events, run_id, seal["root"])})
+
+
+@app.get("/api/runs/{run_id}/seal")
+def seal(run_id: str) -> JSONResponse:
+    return _json(_assurance(run_id)["seal"])
+
+
+@app.get("/api/runs/{run_id}/seal/proof/{record_id}")
+def seal_proof(run_id: str, record_id: str) -> JSONResponse:
+    try:
+        return _json(inclusion_proof(_get_package(run_id), record_id))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"Record not in this run: {record_id}") from exc
+
+
+@app.post("/api/runs/{run_id}/assurance/signoff")
+def assurance_signoff(run_id: str, payload: dict = Body(...)) -> JSONResponse:
+    actor = _actor(payload)
+    return _governed(run_id, lambda root: workflow.sign_off(
+        DATABASE_PATH, run_id, root, _engagement(), section=str(payload.get("section") or ""),
+        role=str(payload.get("role") or ""), actor=actor, comment=payload.get("comment")))
+
+
+@app.post("/api/runs/{run_id}/assurance/notes")
+def assurance_note(run_id: str, payload: dict = Body(...)) -> JSONResponse:
+    actor = _actor(payload)
+    return _governed(run_id, lambda root: workflow.raise_note(
+        DATABASE_PATH, run_id, root, _engagement(), target=str(payload.get("target") or ""),
+        text=str(payload.get("text") or ""), actor=actor))
+
+
+@app.post("/api/runs/{run_id}/assurance/notes/{note_id}/respond")
+def assurance_note_respond(run_id: str, note_id: str, payload: dict = Body(...)) -> JSONResponse:
+    actor = _actor(payload)
+    return _governed(run_id, lambda root: workflow.respond_note(
+        DATABASE_PATH, run_id, root, _engagement(), note_id=note_id, text=str(payload.get("text") or ""),
+        actor=actor))
+
+
+@app.post("/api/runs/{run_id}/assurance/notes/{note_id}/clear")
+def assurance_note_clear(run_id: str, note_id: str, payload: dict = Body(...)) -> JSONResponse:
+    actor = _actor(payload)
+    return _governed(run_id, lambda root: workflow.clear_note(
+        DATABASE_PATH, run_id, root, _engagement(), note_id=note_id, actor=actor))
+
+
+@app.post("/api/runs/{run_id}/assurance/mgmt-response")
+def assurance_mgmt_response(run_id: str, payload: dict = Body(...)) -> JSONResponse:
+    actor = _actor(payload)
+    return _governed(run_id, lambda root: workflow.record_management_response(
+        DATABASE_PATH, run_id, root, finding_id=str(payload.get("finding_id") or ""),
+        response=str(payload.get("response") or ""), owner=str(payload.get("owner") or ""),
+        target_date=payload.get("target_date") or None, actor=actor))
+
+
+@app.post("/api/runs/{run_id}/assurance/vouch")
+def assurance_vouch(run_id: str, payload: dict = Body(...)) -> JSONResponse:
+    actor = _actor(payload)
+    return _governed(run_id, lambda root: workflow.record_vouching(
+        DATABASE_PATH, run_id, root, result_id=str(payload.get("result_id") or ""),
+        vouched_inr=payload.get("vouched_inr"), note=payload.get("note"), actor=actor))
+
+
+@app.get("/api/compare")
+def compare(base: str = Query(...), target: str = Query(...)) -> JSONResponse:
+    if base == target:
+        raise HTTPException(status_code=422, detail="Pick two different runs to compare.")
+    return _json(compare_runs(_get_package(base), _get_package(target)))
+
+
+@app.get("/api/runs/{run_id}/export/workpaper.xlsx")
+def export_workpaper(run_id: str) -> Response:
+    data = build_workpaper(_assurance(run_id), _get_package(run_id), list_governance_events(DATABASE_PATH, run_id))
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="dpr-trace-workpaper-{run_id}.xlsx"'},
+    )
+
+
+@app.get("/api/runs/{run_id}/export/report.pdf")
+def export_factual_report(run_id: str) -> Response:
+    data = render_factual_findings_pdf(_assurance(run_id), _get_package(run_id))
+    return Response(
+        content=data,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="dpr-trace-factual-findings-{run_id}.pdf"'},
     )
 
 

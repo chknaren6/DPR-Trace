@@ -92,9 +92,23 @@ def write_json_package(package: dict[str, Any], destination: str | Path) -> None
     path.write_text(json.dumps(package, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def build_proof_pack(package: dict[str, Any], stats: dict[str, Any]) -> bytes:
-    """ZIP: package JSON + canonical stats + counts sheet, all from the ledger."""
+def build_proof_pack(
+    package: dict[str, Any],
+    stats: dict[str, Any],
+    *,
+    assurance: dict[str, Any] | None = None,
+    ledger: list[dict[str, Any]] | None = None,
+) -> bytes:
+    """ZIP: package JSON + canonical stats + counts sheet, all from the ledger.
+
+    With the assurance view, the pack also carries the content seal, the
+    hash-chained governance ledger and the engagement cockpit, so
+    ``scripts/verify_seal.py`` can re-derive the Merkle root from
+    ``review_package.json`` and replay the ledger offline.
+    """
     import zipfile
+
+    from dpr_trace.assurance.seal import content_seal
 
     counts_md = "\n".join(
         [
@@ -131,7 +145,34 @@ def build_proof_pack(package: dict[str, Any], stats: dict[str, Any]) -> bytes:
         )
         zf.writestr("run_stats.json", json.dumps(stats, indent=2, default=str))
         zf.writestr("counts.md", counts_md)
+        seal = (assurance or {}).get("seal") or content_seal(package)
+        zf.writestr("seal.json", json.dumps(seal, indent=2))
+        if ledger is not None:
+            zf.writestr("ledger.json", json.dumps(ledger, indent=2, ensure_ascii=False, default=str))
+        if assurance is not None:
+            view = {key: value for key, value in assurance.items() if key != "deviation"}
+            zf.writestr("assurance.json", json.dumps(view, indent=2, ensure_ascii=False, default=str))
+        zf.writestr("VERIFY.md", "\n".join([
+            "# Verifying this proof pack",
+            "",
+            f"Content seal ({seal['algorithm']}): `{seal['root']}` over {seal['leaf_count']} records.",
+            "",
+            "    python scripts/verify_seal.py <this-file>.zip",
+            "",
+            "The verifier recomputes the Merkle root from review_package.json, compares it",
+            "with seal.json, and replays every ledger entry from the genesis anchored to",
+            "that root. Any edited record, reordered event or altered sign-off fails.",
+        ]))
     return buffer.getvalue()
+
+
+def _seal_root(package: dict[str, Any]) -> str:
+    from dpr_trace.assurance.seal import content_seal
+
+    try:
+        return content_seal(package)["root"]
+    except Exception:  # pragma: no cover - seal is best-effort in the legacy PDF
+        return "unavailable"
 
 
 def render_review_pdf(package: dict[str, Any]) -> bytes:
@@ -197,6 +238,7 @@ def render_review_pdf(package: dict[str, Any]) -> bytes:
         [para("Rule pack"), para(run.get("rule_pack_version", ""))],
         [para("Severity policy"), para(run.get("severity_policy_version", ""))],
         [para("Project reference"), para(package.get("project_reference") or "Not supplied")],
+        [para("Content seal (Merkle root)"), para(_seal_root(package))],
     ]
     story.append(Table(run_data, colWidths=[35 * mm, 230 * mm], style=TableStyle([
         ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#EDF2F5")),
