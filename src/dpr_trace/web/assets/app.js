@@ -2,7 +2,7 @@
 import {
   api, h, toast, skeleton, emptyState, table, fmtInt, plural, trimDot, tidy, fmtDate,
   shortHash, identity, label, tone, pill, sevPill, reviewPill, outcomePill, tag, btn,
-  pageHeader, card, kpi, dl, seg, banner, avatar, isPending, COLORS, hbars,
+  pageHeader, card, kpi, dl, seg, banner, avatar, isPending, COLORS, hbars, signalDot,
   ruleName, evidenceRole,
 } from "./common.js";
 import {
@@ -224,9 +224,16 @@ function vDashboard() {
     actions: [btn("Deliverables", { href: "#/export", ic: "download" }), btn("Review findings", { kind: "primary", href: "#/findings" })],
   }));
 
-  view.append(nFind
-    ? banner("warn", h("b", {}, `${plural(nPending, "finding")} awaiting disposition. `), `${fmtInt(nPass)} of ${fmtInt(nChecks)} checks passed; ${plural(nFind, "finding")} raised in total.`)
-    : banner("ok", h("b", {}, `All ${fmtInt(nChecks)} checks passed. `), "No findings were raised in this run."));
+  const runLevel = nPending ? "amber" : "green";
+  view.append(h("div", { class: "card status-row", style: "border-top:1px solid var(--border)" },
+    h("div", { class: "status-main" }, signalDot(runLevel, { lg: true }),
+      h("div", {}, h("div", { class: "k" }, "Run status"),
+        h("div", { class: "v" }, nPending ? `${plural(nPending, "finding")} awaiting disposition` : nFind ? "All findings dispositioned" : "No findings raised"))),
+    h("div", { class: "status-facts" },
+      h("span", {}, `${fmtInt(nPass)} of ${fmtInt(nChecks)} checks passed`),
+      h("span", {}, `${plural(nFind, "finding")} raised`),
+      h("span", {}, `${fmtInt(nNA)} not assessed`),
+      s?.gap_count ? h("span", {}, `${plural(s.gap_count, "coverage gap")} reported separately`) : null)));
 
   view.append(h("div", { class: "grid g4", style: "margin-top:16px" },
     kpi({ label: "Checks performed", value: fmtInt(nChecks), sub: s ? `${fmtInt(s.evidence_records)} cited evidence records` : "" }),

@@ -118,8 +118,21 @@ export const isPending = (f) => ["OPEN", "PENDING", "NEEDS_OFFICER_RESOLUTION"].
 export function pill(text, t = "grey", { dot = false, title } = {}) {
   return h("span", { class: `pill ${t}${dot ? " dot" : ""}`, title }, text);
 }
-export const ragPill = (level, text) =>
-  pill(text || { red: "Red", amber: "Amber", green: "Green", grey: "Not assessed" }[level] || level, tone.rag(level), { dot: true });
+/* Red/amber/green status is shown only as a small signal dot, optionally
+ * followed by a neutral label. Never as a coloured border or fill. */
+export const SIGNAL = { red: "Action required", amber: "Attention", green: "On track", grey: "Not assessed" };
+const sigLevel = (l) => (SIGNAL[l] ? l : "grey");
+export function signalDot(level, { title, lg = false } = {}) {
+  const l = sigLevel(level);
+  return h("span", { class: `sig-dot ${l}${lg ? " lg" : ""}`, role: "img", "aria-label": title || SIGNAL[l], title: title || SIGNAL[l] });
+}
+export function signal(level, text) {
+  const l = sigLevel(level);
+  return h("span", { class: "sig" }, signalDot(l, { title: SIGNAL[l] }), text ?? SIGNAL[l]);
+}
+export function signalLegend(levels = ["red", "amber", "green"]) {
+  return h("div", { class: "sig-legend", "aria-label": "Signal legend" }, levels.map((l) => signal(l)));
+}
 export const sevPill = (s) => pill(label.severity(s), tone.severity(s));
 export const reviewPill = (s) => pill(label.review(s), tone.review(s), { dot: true });
 export const outcomePill = (s) => pill(label.outcome(s), tone.outcome(s), { dot: true });
@@ -176,9 +189,11 @@ export function card({ title, sub, actions, flush = false, footer, cls = "", id 
     footer ? h("div", { class: "card-f" }, footer) : null);
 }
 
+/* t: optional signal level (red | amber | green) shown as a dot before the label. */
 export function kpi({ label: l, value, sub, t = "", badge, href } = {}) {
-  return h(href ? "a" : "div", { class: `card kpi${t ? ` t-${t}` : ""}`, href },
-    h("div", { class: "k-l" }, h("span", {}, l), badge || null),
+  const dot = SIGNAL[t] && t !== "grey" ? signalDot(t) : null;
+  return h(href ? "a" : "div", { class: "card kpi", href },
+    h("div", { class: "k-l" }, h("span", {}, dot, l), badge || null),
     h("div", { class: "k-v" }, value),
     sub ? h("div", { class: "k-s" }, sub) : null);
 }
@@ -297,7 +312,7 @@ export function modal(title, body, actions = []) {
 
 const NS = "http://www.w3.org/2000/svg";
 export const COLORS = {
-  pass: "#17b26a", find: "#f04438", na: "#98a2b3", brand: "#1f5fad", amber: "#f79009",
+  pass: "#17b26a", find: "#d92d20", na: "#98a2b3", brand: "#1f5fad", amber: "#eaaa08",
   muted: "#d0d5dd", grid: "#eaecf0", axis: "#667085", ink: "#101828", blue: "#2e90fa",
 };
 

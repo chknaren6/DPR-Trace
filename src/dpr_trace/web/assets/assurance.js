@@ -9,7 +9,7 @@
  */
 import {
   api, h, toast, skeleton, emptyState, table, fmtInt, plural, shortHash, fmtDate,
-  inr, inrShort, identity, setIdentity, modal, svgEl, COLORS, label, pill, ragPill,
+  inr, inrShort, identity, setIdentity, modal, svgEl, COLORS, label, pill, signal, signalDot, signalLegend, SIGNAL,
   tag, btn, pageHeader, card, kpi, dl, seg, banner, avatar, person, icon, isPending,
   trimDot, tidy, ruleName, tone,
 } from "./common.js";
@@ -138,7 +138,7 @@ function stepper(st) {
     READY_FOR_PARTNER: st.open_notes ? `${plural(st.open_notes, "open note")}` : "Awaiting partner",
     ARCHIVED: st.partner ? `Locked ${fmtDate(st.partner.timestamp, { time: false })}` : "File locked",
   };
-  return h("div", { class: "card stepper" }, STEPS.map(([k, l], i) => {
+  return h("div", { class: "stepper" }, STEPS.map(([k, l], i) => {
     const done = i < idx || st.status === "ARCHIVED";
     return h("div", { class: `step${done ? " done" : ""}${i === idx && !done ? " now" : ""}` },
       h("span", { class: "b" }, done ? "✓" : String(i + 1)),
@@ -217,19 +217,23 @@ function overviewTiles(data) {
     plan.status === "PLANNED" && { key: "sampling", title: "Audit sampling", route: "sampling", value: `${fmtInt(ev.vouched)} / ${fmtInt(plan.selected_items)} vouched`,
       detail: `n = ${fmtInt(plan.planned_sample_size)} · upper limit ${inrShort(ev.overstatement?.upper_limit_paise)} against tolerable ${inrShort(plan.tolerable_paise)}` },
     fx.status === "TESTED" && { key: "forensics", title: "Forensic analytics", route: "forensics",
-      value: `${ind.filter((i) => i.level === "red").length} red · ${ind.filter((i) => i.level === "amber").length} amber`,
-      detail: `${plural(ind.length, "test")} over ${fmtInt(fx.population_items)} estimate amounts` },
+      value: `${ind.filter((i) => i.level !== "green").length} of ${plural(ind.length, "indicator")} raised`,
+      detail: `${fmtInt(ind.filter((i) => i.level === "red").length)} requiring action, ${fmtInt(ind.filter((i) => i.level === "amber").length)} for attention · ${fmtInt(fx.population_items)} amounts tested` },
     { key: "assertions", title: "Assertion coverage", route: "issues", value: `${asr.filter((r) => r.status !== "NOT_COVERED").length} / ${asr.length} covered`,
       detail: `${asr.filter((r) => r.status === "EXCEPTIONS").length} with exceptions` },
+    { key: "issues", title: "Issue register", route: "issues",
+      level: reg.ratings.High ? "red" : reg.ratings.Medium ? "amber" : "green",
+      value: `${fmtInt(reg.ratings.High)} High · ${fmtInt(reg.ratings.Medium)} Medium · ${fmtInt(reg.ratings.Low)} Low`,
+      detail: `${reg.responses_recorded} of ${plural(reg.issues.length, "management response")} recorded` },
     { key: "review", title: "Review and sign-off", route: "signoff", value: `${st.signoffs_done} / ${st.signoffs_total} signed`,
       detail: `${label.status(st.status)} · ${plural(st.open_notes, "open review note")}` },
     { key: "integrity", title: "File integrity", route: "signoff", value: data.chain.ok ? "Verified" : "Chain broken",
       detail: `${plural(data.chain.events, "ledger entry", "ledger entries")} anchored to the content seal` },
   ].filter(Boolean);
   return h("div", { class: "tiles" }, tiles.map((t) => {
-    const level = lv[t.key] || "grey";
-    return h("a", { class: `card tile l-${level}`, href: `#/${t.route}` },
-      h("div", { class: "t-h" }, h("span", {}, t.title), ragPill(level)),
+    const level = t.level || lv[t.key] || "grey";
+    return h("a", { class: "card tile", href: `#/${t.route}`, "aria-label": `${t.title}: ${SIGNAL[level] || SIGNAL.grey}` },
+      h("div", { class: "t-h" }, signalDot(level), h("span", { class: "t-t" }, t.title), h("span", { class: "t-go" }, icon("arrow", 13))),
       h("div", { class: "t-v" }, t.value),
       h("div", { class: "t-d" }, t.detail));
   }));
@@ -246,11 +250,18 @@ export async function vEngagement() {
   if (!m) return;
   const { root, data } = m;
   const e = data.engagement;
-  root.append(stepper(data.state));
-  root.append(h("div", { style: "margin-top:16px" },
-    banner({ red: "err", amber: "warn", green: "ok" }[data.overall_level] || "",
-      h("b", {}, `Overall assessment: ${{ red: "Red", amber: "Amber", green: "Green" }[data.overall_level] || "Not assessed"}. `), rs(data.headline))));
-  root.append(h("div", { class: "sect" }, overviewTiles(data)));
+  const statusWords = new Set(STEPS.map(([k]) => label.status(k).toLowerCase()));
+  const facts = rs(data.headline).split(" · ").filter((f) => f && !statusWords.has(f.trim().toLowerCase()))
+    .map((f) => f.replace(/\b(red|amber) forensic indicator(s?)\b/, (_, lv, pl) => `forensic indicator${pl} ${lv === "red" ? "requiring action" : "for attention"}`))
+    .map((f) => h("span", {}, f[0].toUpperCase() + f.slice(1)));
+  root.append(h("div", { class: "card" }, stepper(data.state),
+    h("div", { class: "status-row" },
+      h("div", { class: "status-main" }, signalDot(data.overall_level, { lg: true }),
+        h("div", {}, h("div", { class: "k" }, "Overall assessment"), h("div", { class: "v" }, SIGNAL[data.overall_level] || SIGNAL.grey))),
+      h("div", { class: "status-facts" }, facts))));
+  root.append(h("div", { class: "sect" },
+    h("div", { class: "sect-h" }, h("h2", {}, "Status by area"), signalLegend()),
+    overviewTiles(data)));
 
   const st = data.state;
   const secTable = table(["Workpaper", "Prepared by", "Reviewed by", { label: "Notes", num: true }],
@@ -282,7 +293,7 @@ function meter(value, marks, color) {
 }
 
 const SAD_TONE = { BELOW_PERFORMANCE_MATERIALITY: "green", ABOVE_PERFORMANCE_MATERIALITY: "amber", ABOVE_OVERALL_MATERIALITY: "red" };
-const FILL = { green: "#17b26a", amber: "#f79009", red: "#f04438", grey: "#98a2b3" };
+const FILL = { green: "#17b26a", amber: "#eaaa08", red: "#d92d20", grey: "#98a2b3" }; // = signal dots
 
 export async function vMateriality() {
   const m = await mount({
@@ -300,18 +311,18 @@ export async function vMateriality() {
   root.append(h("div", { class: "grid g4" },
     kpi({ label: "Benchmark", value: inrShort(mat.benchmark.paise), sub: rs(mat.benchmark.label) }),
     kpi({ label: `Overall materiality (${mat.overall_pct}% of benchmark)`, value: inrShort(mat.overall_paise), sub: inr(mat.overall_paise) }),
-    kpi({ label: `Performance materiality (${mat.performance_pct}% of OM)`, value: inrShort(mat.performance_paise), sub: inr(mat.performance_paise), t: "brand" }),
+    kpi({ label: `Performance materiality (${mat.performance_pct}% of OM)`, value: inrShort(mat.performance_paise), sub: inr(mat.performance_paise) }),
     kpi({ label: `Clearly trivial (${mat.clearly_trivial_pct}% of OM)`, value: inrShort(mat.clearly_trivial_paise), sub: inr(mat.clearly_trivial_paise) })));
 
   root.append(h("div", { class: "grid g32 sect" },
     card({ title: "Accumulated differences against materiality", sub: `${sad.utilisation_of_pm_pct}% of performance materiality`,
-      actions: [pill(label.enum(sad.indicator), tone_, { dot: true })] },
+      actions: [signal(tone_, label.enum(sad.indicator))] },
       meter(sad.gross_paise, [["CT", mat.clearly_trivial_paise], ["PM", mat.performance_paise], ["OM", mat.overall_paise]], FILL[tone_]),
       h("div", { class: "meter" , style: "margin:4px 0 14px" }, h("div", { class: "cap" }, h("span", {}, `Accumulated ${inr(sad.gross_paise)}`), h("span", {}, `${sad.accumulated_count} accumulated · ${sad.clearly_trivial_count} clearly trivial`))),
       statgrid([
         ["Overstatement", inrShort(sad.overstatement_paise)],
         ["Understatement", inrShort(sad.understatement_paise)],
-        ["Gross accumulated", inrShort(sad.gross_paise)],
+        ["Gross", inrShort(sad.gross_paise)],
         ["Net", inrShort(sad.net_paise)],
         ["Headroom to PM", inrShort(sad.headroom_to_pm_paise), sad.headroom_to_pm_paise < 0 ? "neg" : "pos"],
       ]),
@@ -441,11 +452,11 @@ export async function vSampling() {
       kpi({ label: "Distinct items", value: fmtInt(plan.selected_items), sub: `of ${fmtInt(plan.population_items)} in population` }),
       kpi({ label: "Top stratum", value: fmtInt(plan.top_stratum_items), sub: "Book value ≥ interval, 100% examined" }),
       kpi({ label: "Sampling interval", value: plan.interval_paise ? inrShort(plan.interval_paise) : "—", sub: plan.interval_paise ? inr(plan.interval_paise) : "100% examination" }),
-      kpi({ label: "Value coverage", value: `${plan.coverage_pct}%`, t: "brand", sub: `of ${inrShort(plan.book_value_paise)} book value` })));
+      kpi({ label: "Value coverage", value: `${plan.coverage_pct}%`, sub: `of ${inrShort(plan.book_value_paise)} book value` })));
     const [cLabel, cTone] = CONCLUSION[ev.conclusion] || [label.enum(ev.conclusion), "grey"];
     const comp = (k) => [inr(ev.overstatement[k]), inr(ev.understatement[k])];
     body.append(h("div", { class: "grid g2 sect" },
-      card({ title: "Evaluation", sub: `${fmtInt(ev.vouched)} of ${fmtInt(plan.selected_items)} vouched · ${plural(ev.exceptions, "exception")}`, actions: [pill(cLabel, cTone, { dot: true })] },
+      card({ title: "Evaluation", sub: `${fmtInt(ev.vouched)} of ${fmtInt(plan.selected_items)} vouched · ${plural(ev.exceptions, "exception")}`, actions: [signal(cTone, cLabel)] },
         limitRow("Upper misstatement limit — overstatement", ev.overstatement.upper_limit_paise, plan.tolerable_paise),
         limitRow("Upper misstatement limit — understatement", ev.understatement.upper_limit_paise, plan.tolerable_paise),
         h("p", { style: "margin:16px 0 0" }, rs(ev.narrative))),
@@ -503,7 +514,6 @@ export async function vSampling() {
 
 /* ---------- forensics ---------- */
 
-const tone_ = (lv) => ({ red: "red", amber: "amber", green: "green" }[lv] || "grey");
 
 function benfordChart(test) {
   const rows = test.rows;
@@ -540,7 +550,7 @@ function benfordCard(test) {
   const name = `Benford's law — ${test.test.toLowerCase()}`;
   if (test.status !== "TESTED") return card({ title: name }, emptyState(test.reason || "Not tested"));
   const level = /Nonconformity/.test(test.conformity) ? "red" : /Marginal/.test(test.conformity) ? "amber" : "green";
-  return card({ title: name, sub: `${fmtInt(test.n)} amounts · χ² p = ${test.p_value}`, actions: [pill(test.conformity, tone_ (level), { dot: true })] },
+  return card({ title: name, sub: `${fmtInt(test.n)} amounts · χ² p = ${test.p_value}`, actions: [signal(level, test.conformity)] },
     benfordChart(test),
     h("div", { class: "legend" },
       h("span", {}, h("i", { style: `background:${COLORS.ink};height:2px;vertical-align:3px` }), "Benford expectation"),
@@ -564,8 +574,8 @@ export async function vForensics() {
   const f = data.forensics;
   if (f.status !== "TESTED") { root.append(emptyState(f.reason || "No estimate population.", "Not tested", { boxed: true })); return; }
   root.append(card({ title: "Indicator summary", sub: `${plural(f.indicators.length, "test")} over ${fmtInt(f.population_items)} estimate amounts`, flush: true },
-    table([{ label: "Test", width: "260px" }, "Result", { label: "Indicator", width: "120px" }],
-      f.indicators.map((i) => [h("b", { style: "font-weight:500" }, i.test), rs(i.text), ragPill(i.level)]), { bare: true })));
+    table([{ label: "Test", width: "260px" }, "Result", { label: "Signal", width: "150px" }],
+      f.indicators.map((i) => [h("b", { style: "font-weight:500" }, i.test), rs(i.text), signal(i.level)]), { bare: true })));
   root.append(h("div", { class: "grid g2 sect" }, benfordCard(f.benford_first_digit), benfordCard(f.benford_first_two)));
 
   const thr = card({ title: "Approval-threshold avoidance", sub: "Log-symmetric bands either side of each delegation-of-power limit; an exact binomial test asks whether amounts bunch just below it, the signature of contract splitting.", flush: true });
@@ -580,7 +590,7 @@ export async function vForensics() {
         h("div", { class: "tb below", style: `width:${(t.just_below / total) * 100}%`, title: rs(t.below_band) }, t.just_below ? `${t.just_below} below` : ""),
         h("div", { class: "tb above", style: `width:${(t.just_above / total) * 100}%`, title: rs(t.above_band) }, t.just_above ? `${t.just_above} above` : "")),
       h("div", { class: "tr" }, h("span", { class: "hint" }, `p = ${t.p_value ?? "—"}`),
-        t.status === "FLAGGED" ? pill("Flagged", "red", { dot: true }) : pill(label.enum(t.status), "grey"))));
+        signal(t.status === "FLAGGED" ? "red" : t.status === "NOT_SIGNIFICANT" ? "green" : "grey", t.status === "FLAGGED" ? "Flagged" : label.enum(t.status)))));
     if (t.status === "FLAGGED" && t.items?.length) {
       thrBody.append(h("details", { class: "disclosure" }, h("summary", {}, `${plural(t.items.length, "item")} just below ${rs(t.threshold_inr)}`),
         h("div", { class: "d-b" }, table([{ label: "Row", num: true }, "Cell", "Description", { label: "Amount", num: true }],
@@ -623,7 +633,7 @@ export async function vIssues() {
   root.append(h("div", { class: "grid g4" },
     kpi({ label: "High", value: fmtInt(reg.ratings.High), t: reg.ratings.High ? "red" : "", sub: "Severe impact, or significant and recurring" }),
     kpi({ label: "Medium", value: fmtInt(reg.ratings.Medium), t: reg.ratings.Medium ? "amber" : "", sub: "Significant, or moderate and systemic" }),
-    kpi({ label: "Low", value: fmtInt(reg.ratings.Low), sub: "Isolated, limited impact" }),
+    kpi({ label: "Low", value: fmtInt(reg.ratings.Low), t: reg.ratings.Low ? "green" : "", sub: "Isolated, limited impact" }),
     kpi({ label: "Management responses", value: `${reg.responses_recorded} / ${reg.issues.length}`, sub: "Owner and target date recorded" })));
   const hmBox = h("div", {});
   const drawHm = () => { hmBox.innerHTML = ""; hmBox.append(heatmap(reg, (i, p) => { picked = picked && picked[0] === i && picked[1] === p ? null : [i, p]; drawHm(); drawList(); }, picked)); };
@@ -733,7 +743,7 @@ export async function vSignoff() {
   if (!m) return;
   const { root, data } = m;
   const st = data.state;
-  root.append(stepper(st));
+  root.append(h("div", { class: "card" }, stepper(st)));
 
   const sigCell = (s, role) => {
     const done = role === "PREPARER" ? s.preparer : s.reviewer;
