@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import sys
 
@@ -77,7 +78,36 @@ def build_parser() -> argparse.ArgumentParser:
         help="Parent directory for per-run JSON and PDF packages (excluded from Git)",
     )
     parser.add_argument("--project-reference", help="Optional project reference for this run")
+    parser.add_argument(
+        "--assurance", action="store_true",
+        help="Also write the engagement deliverables: workpaper .xlsx, factual-findings "
+             ".pdf, assurance.json and the content seal",
+    )
+    parser.add_argument(
+        "--engagement", type=Path, default=None,
+        help="Engagement parameters YAML (default: engagement.yaml next to --scope, if present)",
+    )
     return parser
+
+
+def write_assurance(args: argparse.Namespace, package: dict, scope_manifest: dict, run_dir: Path) -> dict:
+    """Engagement deliverables for a fresh run (empty governance ledger)."""
+    from dpr_trace.assurance.cockpit import build_assurance
+    from dpr_trace.assurance.engagement import load_engagement_config
+    from dpr_trace.assurance.report import render_factual_findings_pdf
+    from dpr_trace.assurance.workpaper import build_workpaper
+
+    engagement_path = args.engagement or (Path(args.scope).parent / "engagement.yaml")
+    config = load_engagement_config(engagement_path)
+    view = build_assurance(package, scope_manifest, config, [])
+    (run_dir / "workpaper.xlsx").write_bytes(build_workpaper(view, package, []))
+    (run_dir / "factual_findings.pdf").write_bytes(render_factual_findings_pdf(view, package))
+    (run_dir / "seal.json").write_text(json.dumps(view["seal"], indent=2), encoding="utf-8")
+    (run_dir / "assurance.json").write_text(
+        json.dumps({k: v for k, v in view.items() if k != "deviation"}, indent=2, ensure_ascii=False, default=str),
+        encoding="utf-8",
+    )
+    return view
 
 
 def run_from_args(args: argparse.Namespace) -> tuple[str, Path, Path, dict[str, int]]:
@@ -156,6 +186,8 @@ def run_from_args(args: argparse.Namespace) -> tuple[str, Path, Path, dict[str, 
     pdf_path = run_dir / "review_package.pdf"
     write_json_package(package, json_path)
     pdf_path.write_bytes(render_review_pdf(package))
+    if getattr(args, "assurance", False):
+        args.assurance_view = write_assurance(args, package, scope_manifest, run_dir)
 
     counts = {name: 0 for name in ("PASS", "FINDING", "NOT_ASSESSED")}
     for result in bundle.results:
@@ -174,6 +206,11 @@ def main() -> None:
     print("Results: " + " | ".join(f"{name}={count}" for name, count in counts.items()))
     print(f"Portable JSON: {json_path}")
     print(f"Review PDF: {pdf_path}")
+    view = getattr(args, "assurance_view", None)
+    if view:
+        print(f"Assurance: {view['overall_level'].upper()} · {view['headline']}")
+        print(f"Content seal: {view['seal']['root']}")
+        print(f"Workpaper / report: {json_path.parent / 'workpaper.xlsx'} · {json_path.parent / 'factual_findings.pdf'}")
 
 
 if __name__ == "__main__":
