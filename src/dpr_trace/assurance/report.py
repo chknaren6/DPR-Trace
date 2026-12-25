@@ -64,9 +64,9 @@ def render_factual_findings_pdf(assurance: dict[str, Any], package: dict[str, An
     title = ParagraphStyle("RFTitle", parent=base["Title"], fontName="Helvetica-Bold", fontSize=22, leading=27,
                            alignment=TA_LEFT, textColor=colors.HexColor(NAVY), spaceAfter=4)
     h1 = ParagraphStyle("RFH1", parent=base["Heading2"], fontSize=13, leading=16, textColor=colors.HexColor(NAVY),
-                        spaceBefore=12, spaceAfter=6)
+                        spaceBefore=12, spaceAfter=6, keepWithNext=1)
     h2 = ParagraphStyle("RFH2", parent=base["Heading3"], fontSize=10.5, leading=13, textColor=colors.HexColor(NAVY),
-                        spaceBefore=8, spaceAfter=3)
+                        spaceBefore=8, spaceAfter=3, keepWithNext=1)
     body = ParagraphStyle("RFBody", parent=base["BodyText"], fontSize=9, leading=12.5)
     small = ParagraphStyle("RFSmall", parent=base["BodyText"], fontSize=7.6, leading=9.6, wordWrap="CJK")
     mono = ParagraphStyle("RFMono", parent=small, fontName="Courier", fontSize=7.2, leading=9)

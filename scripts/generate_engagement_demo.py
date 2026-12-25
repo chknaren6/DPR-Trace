@@ -39,6 +39,8 @@ from openpyxl.styles import Alignment, Font, PatternFill
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPOSITORY_ROOT / "src"))
 
+from dpr_trace.money import format_inr  # noqa: E402
+
 DEFAULT_OUTPUT = REPOSITORY_ROOT / "engagement_demo"
 MARKER_NAME = "SYNTHETIC-ONLY.txt"
 PROJECT_REFERENCE = "SYNTHETIC-ENGAGEMENT-DEMO"
@@ -588,7 +590,8 @@ def main() -> None:
         parser.error(str(exc))
     key = paths["answer_key"]
     print(f"Engagement demo created: {paths['root']}")
-    print(f"  BOQ items: {key['boq_items']} · stated total ₹{key['stated_total_inr']}")
+    stated = Decimal(str(key["stated_total_inr"]))
+    print(f"  BOQ items: {key['boq_items']} · stated total {format_inr(int(stated * 100))}")
     print(f"  planted: {len(key['structure_defects'])} structure defects, {len(key['estimate_anomalies'])} estimate anomalies")
     if args.run:
         outcome = run_validation(paths["root"])
