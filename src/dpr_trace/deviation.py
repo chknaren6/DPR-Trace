@@ -144,6 +144,19 @@ def _fix_text(
         )
         return fix, impact
 
+    if kind == "chainage_delta" and str(param).startswith("unknown"):
+        fix = (
+            f"Trace {n} row(s) that have no counterpart in the other document; "
+            "confirm whether each structure is missing, renumbered or "
+            "mislocated, update the non-governing document (and GAD if "
+            "required), then re-run R-CH-01."
+        )
+        impact = (
+            "A structure listed in only one governing document is either "
+            "omitted from the other or recorded at an irreconcilable location."
+        )
+        return fix, impact
+
     if kind == "chainage_delta":
         fix = (
             f"Confirm the governing chainage for {n} candidate pair(s) showing "
