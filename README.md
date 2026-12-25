@@ -124,7 +124,7 @@ The engagement shape is agreed-upon procedures with factual findings, so no opin
 
 | Capability | What it does |
 | --- | --- |
-| **Engagement overview** | Seven red/amber/green tiles: validation, materiality, sampling, forensics, assertions, review and integrity. Also the file-status stepper, the risk heatmap, workpaper sign-off by section and the content seal |
+| **Engagement overview** | The file-status stepper with the overall assessment, then eight status cards: validation, materiality, sampling, forensics, assertions, issues, review and integrity. Each card carries a red/amber/green signal dot. Also the risk heatmap, workpaper sign-off by section and the content seal |
 | **Materiality and differences** | Overall materiality (OM), performance materiality (PM) and clearly trivial (CT), computed from the cited stated total. Each difference is classified as factual, judgmental or projected, and those above CT accumulate against PM and OM. What-if sliders recompute the thresholds on the server |
 | **Monetary-unit sampling** | Poisson reliability factors and AICPA expansion factors. A seeded systematic selection that the same inputs always reproduce, with a top stratum examined in full. A Stringer bound from the recorded vouching |
 | **Forensic analytics** | Benford first-digit and first-two-digit tests with a **size-adjusted MAD**, so clean data at N≈1,000 is not flagged. Approval-threshold avoidance with an exact binomial test. Same item at different rates. Number duplication |
@@ -280,6 +280,7 @@ R-CODE-01 covers only the clauses codified in [`config/rules/r-code-01.yaml`](co
 - Navigation grouped by engagement phase, with workpaper references (WP-F/G/H) and live counts of findings awaiting disposition and open review notes.
 - A context bar that shows the file status and whether the governance ledger verifies. Every page carries it.
 - Workpaper pages open with a sign-off strip: prepared by, reviewed by, open notes and the reference standard.
+- Status uses one visual language: a small signal dot with a legend (Action required, Attention, On track). Coloured borders and tinted panels are not used. Numbers stay in ink, and colour appears only on the dot, the chart or the heatmap cell.
 - No internal code is shown raw. Enums, rule IDs and amounts are rendered as plain language and ₹ with Indian digit grouping.
 
 | Phase | Views |
