@@ -48,7 +48,8 @@ def _pattern_key(
         return "declared_count"
     if check == "R-CH-01":
         delta = _chainage_delta(result, evidence_by_id)
-        bucket = f"{delta.normalize()}" if delta is not None else "unknown"
+        # Fixed-point, so a 10 m delta keys as "10m", never "1E+1m".
+        bucket = format(delta.normalize(), "f") if delta is not None else "unknown"
         return f"chainage_delta:{bucket}m"
     if check == "R-BOQ-02":
         if "stated_total" in details:
@@ -59,22 +60,39 @@ def _pattern_key(
     return check
 
 
+CHECK_PATTERN_LABELS = {
+    "R-BOQ-01": "Quantity × rate arithmetic differences",
+    "R-ST-01": "Span arrangement mismatches",
+    "R-CODE-01": "Specification limit breaches",
+    "R-TXT-01": "Pages without a readable text layer",
+    "R-COV-01": "Table coverage gaps",
+    "R-CNT-01": "Declared totals disagree with detail rows",
+    "R-CH-01": "Chainage mismatches",
+    "R-PR-01": "Records missing from one document",
+}
+
+
 def _pattern_label(
     key: str, members: list[dict], tables_by_id: dict,
 ) -> str:
+    """Reviewer-facing pattern name — never a raw key or rule code."""
     kind, _, param = key.partition(":")
     if kind == "present_absent":
         table = tables_by_id.get(param, {})
-        return f"records absent from {table.get('display_name', param)}"
+        return f"Records absent from {table.get('display_name', param)}"
     if kind == "declared_count":
-        return "declared totals disagree with detail rows"
+        return "Declared totals disagree with detail rows"
     if kind == "chainage_delta":
-        return f"candidate chainage shifts of {param}"
+        if param.startswith("unknown"):
+            return "Rows with no counterpart in the other document"
+        return f"Chainage shifts of {param.removesuffix('m')} m"
     if kind == "boq_stated_total":
-        return "stated workbook total vs computed sum"
+        return "Stated workbook total differs from the computed sum"
+    if kind == "boq_duplicate_item":
+        return "Duplicate workbook items"
     if kind == "boq_integrity":
-        return "workbook integrity"
-    return kind
+        return "Workbook integrity exceptions"
+    return CHECK_PATTERN_LABELS.get(kind, kind)
 
 
 def _priority(members: list[dict]) -> str:
