@@ -3,12 +3,21 @@
 import sqlite3
 import json
 from contextlib import contextmanager
+from hashlib import sha256
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 from uuid import uuid4
 
+from dpr_trace.assurance.seal import canonical_json
 from dpr_trace.models import ReviewStatus
+
+
+GOVERNANCE_GENESIS_PREFIX = "dpr-trace-governance-genesis-v1"
+
+
+class FileLockedError(ValueError):
+    """Raised when a write targets a run whose engagement file is archived."""
 
 
 SCHEMA = """
@@ -122,6 +131,34 @@ CREATE TRIGGER IF NOT EXISTS review_event_no_delete
 BEFORE DELETE ON review_event
 BEGIN
     SELECT RAISE(ABORT, 'review_event is append-only');
+END;
+
+CREATE TABLE IF NOT EXISTS governance_event (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id TEXT NOT NULL UNIQUE,
+    run_id TEXT NOT NULL REFERENCES check_run(run_id),
+    event_type TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    role TEXT,
+    payload_json TEXT NOT NULL,
+    timestamp TEXT NOT NULL,
+    prev_hash TEXT NOT NULL,
+    entry_hash TEXT NOT NULL UNIQUE
+);
+
+CREATE INDEX IF NOT EXISTS idx_governance_run_seq ON governance_event(run_id, seq);
+
+CREATE TRIGGER IF NOT EXISTS governance_event_no_update
+BEFORE UPDATE ON governance_event
+BEGIN
+    SELECT RAISE(ABORT, 'governance_event is append-only');
+END;
+
+CREATE TRIGGER IF NOT EXISTS governance_event_no_delete
+BEFORE DELETE ON governance_event
+BEGIN
+    SELECT RAISE(ABORT, 'governance_event is append-only');
 END;
 """
 
@@ -278,9 +315,7 @@ def _ensure_fts(connection: sqlite3.Connection) -> None:
             """INSERT INTO evidence_fts (evidence_id, raw_value, snippet_text, locator)
                SELECT e.evidence_id, e.raw_value, COALESCE(e.snippet_text, ''), e.locator
                FROM evidence e
-               WHERE NOT EXISTS (
-                   SELECT 1 FROM evidence_fts f WHERE f.evidence_id = e.evidence_id
-               )"""
+               WHERE e.evidence_id NOT IN (SELECT evidence_id FROM evidence_fts)"""
         )
     except sqlite3.OperationalError:
         # FTS is a convenience for the workbench; it is not in the validation path.
@@ -443,15 +478,30 @@ def record_review_decision(
     actor_label: str = "Prototype demo reviewer",
     supersedes_event_id: str | None = None,
 ) -> str:
-    """Append a review event and update the finding's current state atomically."""
+    """Append a review event and update the finding's current state atomically.
+
+    The decision is mirrored into the run's hash-chained governance ledger
+    so a reviewer disposition can be proven not to have been edited later.
+    A run whose engagement file has been archived (partner sign-off)
+    rejects further decisions with ``FileLockedError``.
+    """
     allowed = {ReviewStatus.CONFIRMED, ReviewStatus.DISMISSED, ReviewStatus.ESCALATED}
     if decision not in allowed:
         raise ValueError("Review decisions must be CONFIRMED, DISMISSED or ESCALATED")
     if not reason.strip():
         raise ValueError("A short review reason is required")
+    initialize_database(path)
+    run_id = _run_id_for_finding(path, finding_id)
+    genesis = _genesis_if_needed(path, run_id) if run_id else None
     event_id = f"event_{uuid4().hex}"
     timestamp = datetime.now(timezone.utc).isoformat()
     with transaction(path) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if run_id and run_is_locked(connection, run_id):
+            raise FileLockedError(
+                "Engagement file is archived (partner sign-off recorded); "
+                "decisions can no longer be changed."
+            )
         if supersedes_event_id:
             previous = connection.execute(
                 "SELECT finding_id FROM review_event WHERE event_id = ?",
@@ -475,7 +525,208 @@ def record_review_decision(
                 timestamp, supersedes_event_id,
             ),
         )
+        if run_id:
+            append_governance_event(
+                connection,
+                run_id=run_id,
+                event_type="DECISION",
+                subject=finding_id,
+                actor=actor_label,
+                role=None,
+                payload={
+                    "review_event_id": event_id,
+                    "decision": decision.value,
+                    "reason": reason.strip(),
+                    "supersedes_event_id": supersedes_event_id,
+                },
+                genesis=genesis,
+                timestamp=timestamp,
+            )
     return event_id
+
+
+# ------------------------------------------------------------ governance ledger
+
+
+def governance_genesis(run_id: str, seal_root: str) -> str:
+    """First ``prev_hash`` of a run's chain — anchored to its content seal."""
+    material = f"{GOVERNANCE_GENESIS_PREFIX}|{run_id}|{seal_root}"
+    return sha256(material.encode("utf-8")).hexdigest()
+
+
+def governance_entry_hash(prev_hash: str, record: dict[str, Any]) -> str:
+    return sha256((prev_hash + "|" + canonical_json(record)).encode("utf-8")).hexdigest()
+
+
+def _governance_record(row: dict[str, Any]) -> dict[str, Any]:
+    """The hashed portion of a ledger entry (everything but seq and hashes)."""
+    return {
+        "event_id": row["event_id"],
+        "run_id": row["run_id"],
+        "event_type": row["event_type"],
+        "subject": row["subject"],
+        "actor": row["actor"],
+        "role": row["role"],
+        "payload": row["payload"],
+        "timestamp": row["timestamp"],
+    }
+
+
+def _run_id_for_finding(path: str | Path, finding_id: str) -> str | None:
+    with transaction(path) as connection:
+        row = connection.execute(
+            """SELECT r.run_id FROM finding f
+               JOIN check_run_result r ON r.result_id = f.result_id
+               WHERE f.finding_id = ?""",
+            (finding_id,),
+        ).fetchone()
+    return row["run_id"] if row else None
+
+
+def _genesis_if_needed(path: str | Path, run_id: str) -> str | None:
+    """Compute the genesis hash only when the run's chain is still empty."""
+    with transaction(path) as connection:
+        exists = connection.execute(
+            "SELECT 1 FROM governance_event WHERE run_id = ? LIMIT 1", (run_id,)
+        ).fetchone()
+    if exists:
+        return None
+    from dpr_trace.assurance.seal import content_seal  # noqa: PLC0415
+
+    return governance_genesis(run_id, content_seal(load_review_package(path, run_id))["root"])
+
+
+def run_is_locked(connection: sqlite3.Connection, run_id: str) -> bool:
+    row = connection.execute(
+        """SELECT 1 FROM governance_event
+           WHERE run_id = ? AND event_type = 'SIGNOFF' AND role = 'PARTNER'
+           LIMIT 1""",
+        (run_id,),
+    ).fetchone()
+    return row is not None
+
+
+def append_governance_event(
+    connection: sqlite3.Connection,
+    *,
+    run_id: str,
+    event_type: str,
+    subject: str,
+    actor: str,
+    role: str | None,
+    payload: dict[str, Any],
+    genesis: str | None,
+    timestamp: str | None = None,
+) -> dict[str, Any]:
+    """Append one chained entry inside the caller's (IMMEDIATE) transaction."""
+    actor = str(actor or "").strip()
+    if not actor:
+        raise ValueError("An actor name is required for every ledger entry")
+    last = connection.execute(
+        """SELECT entry_hash FROM governance_event
+           WHERE run_id = ? ORDER BY seq DESC LIMIT 1""",
+        (run_id,),
+    ).fetchone()
+    if last is not None:
+        prev_hash = last["entry_hash"]
+    elif genesis:
+        prev_hash = genesis
+    else:
+        raise ValueError("Genesis hash required for the first ledger entry of a run")
+    row = {
+        "event_id": f"gov_{uuid4().hex}",
+        "run_id": run_id,
+        "event_type": event_type,
+        "subject": subject,
+        "actor": actor,
+        "role": role,
+        "payload": payload,
+        "timestamp": timestamp or datetime.now(timezone.utc).isoformat(),
+    }
+    entry_hash = governance_entry_hash(prev_hash, _governance_record(row))
+    connection.execute(
+        """INSERT INTO governance_event
+           (event_id, run_id, event_type, subject, actor, role, payload_json,
+            timestamp, prev_hash, entry_hash)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            row["event_id"], run_id, event_type, subject, actor, role,
+            canonical_json(payload), row["timestamp"], prev_hash, entry_hash,
+        ),
+    )
+    return {**row, "prev_hash": prev_hash, "entry_hash": entry_hash}
+
+
+def list_governance_events(path: str | Path, run_id: str) -> list[dict[str, Any]]:
+    database_path = Path(path)
+    if not database_path.exists():
+        return []
+    initialize_database(database_path)
+    with transaction(database_path) as connection:
+        rows = connection.execute(
+            "SELECT * FROM governance_event WHERE run_id = ? ORDER BY seq",
+            (run_id,),
+        ).fetchall()
+    events = []
+    for row in rows:
+        record = dict(row)
+        record["payload"] = json.loads(record.pop("payload_json"))
+        events.append(record)
+    return events
+
+
+def verify_governance_chain(
+    events: list[dict[str, Any]], run_id: str, seal_root: str
+) -> dict[str, Any]:
+    """Recompute every link; report the first break, if any.
+
+    The genesis link proves the chain was started against this exact
+    content seal — editing evidence or results after review began breaks
+    verification even if the ledger rows themselves are untouched.
+    """
+    genesis = governance_genesis(run_id, seal_root)
+    expected_prev = genesis
+    for position, event in enumerate(events):
+        if event["prev_hash"] != expected_prev:
+            reason = (
+                "GENESIS_MISMATCH — the run's sealed content changed after "
+                "review began, or the chain belongs to another seal"
+                if position == 0
+                else "BROKEN_LINK — an entry was removed or reordered"
+            )
+            return {
+                "ok": False,
+                "events": len(events),
+                "verified": position,
+                "broken_at": event.get("seq"),
+                "code": reason.split(" ", 1)[0],
+                "reason": reason,
+                "genesis": genesis,
+                "head": None,
+            }
+        recomputed = governance_entry_hash(event["prev_hash"], _governance_record(event))
+        if recomputed != event["entry_hash"]:
+            return {
+                "ok": False,
+                "events": len(events),
+                "verified": position,
+                "broken_at": event.get("seq"),
+                "code": "ENTRY_TAMPERED",
+                "reason": "ENTRY_TAMPERED — stored content no longer matches its hash",
+                "genesis": genesis,
+                "head": None,
+            }
+        expected_prev = event["entry_hash"]
+    return {
+        "ok": True,
+        "events": len(events),
+        "verified": len(events),
+        "broken_at": None,
+        "code": None,
+        "reason": None,
+        "genesis": genesis,
+        "head": expected_prev if events else genesis,
+    }
 
 
 def search_evidence(
