@@ -8,7 +8,7 @@
 
 <p>
 <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white">
-<img alt="FastAPI console" src="https://img.shields.io/badge/console-FastAPI-009688?logo=fastapi&logoColor=white">
+<img alt="FastAPI workspace" src="https://img.shields.io/badge/workspace-FastAPI-009688?logo=fastapi&logoColor=white">
 <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-1F2A44">
 <img alt="104 tests" src="https://img.shields.io/badge/tests-104-2EA44F">
 <img alt="ISA and SA aligned" src="https://img.shields.io/badge/methodology-ISA%20%2F%20SA%20aligned-B08D57">
@@ -26,7 +26,7 @@
 
 <br>
 
-![Engagement cockpit on the synthetic engagement demo](docs/assets/assurance-cockpit.png)
+![Engagement overview in the Assurance Workspace, on the synthetic engagement demo](docs/assets/assurance-cockpit.png)
 
 Infrastructure projects are approved, financed and audited from bundles of PDF reports, schedules and cost-estimate workbooks. Reviewing one means tying out hundreds of structure rows and thousands of estimate lines by hand. The reviewer must then be able to defend every exception.
 
@@ -101,7 +101,7 @@ flowchart TB
 | --- | --- | --- | --- |
 | **Plan** | Thresholds and a sample design that can be defended | Overall, performance and clearly-trivial materiality from the *cited* stated total. A monetary-unit sampling plan that can be re-performed | ISA 320 · ISA 530 |
 | **Assess risk** | Where to look first | Benford, approval-threshold avoidance, same-item-different-rate and duplication tests. Rule-to-assertion coverage | ISA 240 · ISA 315 · ISA 520 |
-| **Fieldwork** | Complete, cited testing | 100% deterministic tie-out of structures, declared counts and estimate arithmetic. In-console vouching of sampled items | ISA 500 · ISA 530 |
+| **Fieldwork** | Complete, cited testing | 100% deterministic tie-out of structures, declared counts and estimate arithmetic. In-workspace vouching of sampled items | ISA 500 · ISA 530 |
 | **Evaluate** | Whether the differences matter | Summary of audit differences (factual, judgmental, projected) accumulated against PM and OM. Stringer upper misstatement limit for the sample | ISA 450 · ISA 530 |
 | **Review** | Evidence of who did what | Preparer → reviewer sign-off per workpaper section, with segregation of duties enforced on the server. Review notes that block sign-off. Finding dispositions and management responses | ISA 220 · ISQM 1 |
 | **Report** | Client-ready deliverables | Workpaper file and report of factual findings, generated from the run | ISRS 4400 |
@@ -124,7 +124,7 @@ The engagement shape is agreed-upon procedures with factual findings, so no opin
 
 | Capability | What it does |
 | --- | --- |
-| **Engagement cockpit** | Seven red/amber/green tiles: validation, materiality, sampling, forensics, assertions, review and integrity. Also the status pipeline, the risk heatmap, sign-off progress and the content seal |
+| **Engagement overview** | Seven red/amber/green tiles: validation, materiality, sampling, forensics, assertions, review and integrity. Also the file-status stepper, the risk heatmap, workpaper sign-off by section and the content seal |
 | **Materiality and differences** | Overall materiality (OM), performance materiality (PM) and clearly trivial (CT), computed from the cited stated total. Each difference is classified as factual, judgmental or projected, and those above CT accumulate against PM and OM. What-if sliders recompute the thresholds on the server |
 | **Monetary-unit sampling** | Poisson reliability factors and AICPA expansion factors. A seeded systematic selection that the same inputs always reproduce, with a top stratum examined in full. A Stringer bound from the recorded vouching |
 | **Forensic analytics** | Benford first-digit and first-two-digit tests with a **size-adjusted MAD**, so clean data at N≈1,000 is not flagged. Approval-threshold avoidance with an exact binomial test. Same item at different rates. Number duplication |
@@ -150,7 +150,7 @@ The engagement shape is agreed-upon procedures with factual findings, so no opin
 <td width="50%"><img src="docs/assets/assurance-forensics.png" alt="Forensic data analytics: Benford, threshold avoidance, rates, duplicates"><br><sub><b>Forensic analytics</b>: Benford, approval-threshold avoidance, rates, duplicates</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/assurance-sampling.png" alt="Monetary-unit sampling with in-console vouching"><br><sub><b>Monetary-unit sampling</b>: seeded selection with in-line vouching</sub></td>
+<td width="50%"><img src="docs/assets/assurance-sampling.png" alt="Monetary-unit sampling with in-line vouching"><br><sub><b>Monetary-unit sampling</b>: seeded selection with in-line vouching</sub></td>
 <td width="50%"><img src="docs/assets/assurance-signoff.png" alt="Review, sign-off, notes and hash-chained ledger"><br><sub><b>Review and sign-off</b>: maker-checker, notes, ledger and inclusion proofs</sub></td>
 </tr>
 </table>
@@ -166,7 +166,7 @@ The engagement shape is agreed-upon procedures with factual findings, so no opin
 | **Sealed proof pack** (`.zip`) | Review package, run statistics, `seal.json`, `ledger.json`, `assurance.json` and `VERIFY.md`, which together let anyone re-verify the file |
 | **Review package** (`.json` / `.pdf`) | Schema-validated results, findings, evidence and decisions ([`schemas/review_package_v1.json`](schemas/review_package_v1.json)) |
 
-All four can be downloaded from the console's Export view. The first two are also written by the command line: `validate_run.py --assurance`.
+All four can be downloaded from the workspace's Deliverables page. The first two are also written by the command line: `validate_run.py --assurance`.
 
 ## Why every number is defensible
 
@@ -228,7 +228,7 @@ flowchart TB
    - page, table, row and bounding box;
    - extraction method and quality reason.
 
-   The workbook adapter records worksheet, cell, displayed value, formula context and normalized number. The console uses this provenance to show the exact source crop or cell trail behind each result.
+   The workbook adapter records worksheet, cell, displayed value, formula context and normalized number. The workspace uses this provenance to show the exact source crop or cell trail behind each result.
 3. **Scope is configuration, not hidden code.** [`config/scope_manifest.yaml`](config/scope_manifest.yaml) declares:
    - source roles;
    - table anchors and page ranges;
@@ -272,16 +272,24 @@ R-CODE-01 covers only the clauses codified in [`config/rules/r-code-01.yaml`](co
 
 ## Interfaces
 
-### Web console
+### Assurance Workspace (web)
 
-[`dpr_trace.server`](src/dpr_trace/server.py) serves a dependency-free HTML/JavaScript console. There is no frontend build step.
+[`dpr_trace.server`](src/dpr_trace/server.py) serves the Assurance Workspace: dependency-free HTML and JavaScript modules, with no frontend build step. It is laid out like an audit-firm engagement tool:
 
-| Area | Views |
+- A product bar showing the client and engagement ID, global search (<kbd>Ctrl K</kbd>) and the signed-in team member.
+- Navigation grouped by engagement phase, with workpaper references (WP-F/G/H) and live counts of findings awaiting disposition and open review notes.
+- A context bar that shows the file status and whether the governance ledger verifies. Every page carries it.
+- Workpaper pages open with a sign-off strip: prepared by, reviewed by, open notes and the reference standard.
+- No internal code is shown raw. Enums, rule IDs and amounts are rendered as plain language and ₹ with Indian digit grouping.
+
+| Phase | Views |
 | --- | --- |
-| **Validation** | Dashboard with verdict and cited source crops · findings review workspace · evidence explorer with FTS5 search · Deviation Intelligence · drawing-region triage · citation-first copilot · portfolio · hash-verified upload-to-run |
-| **Assurance** | Engagement cockpit · materiality and SAD · audit sampling · forensic analytics · issue register · review and sign-off · roll-forward |
-| **Export** | Workpaper, factual-findings report, sealed proof pack, review JSON and PDF |
-| **Reference** | Methodology and data: pipeline, rule catalog, assurance methodology, coverage, analytics, reconciliation, provenance |
+| **Overview** | Engagement overview · validation summary with results by check and run details |
+| **Planning** | Materiality and summary of differences (WP-F) · audit sampling with in-line vouching (WP-G) |
+| **Fieldwork** | Findings review with side-by-side cited evidence and recorded dispositions · evidence explorer with FTS5 search · forensic analytics (WP-H) · deviation analysis · drawing triage |
+| **Completion** | Issue register with heatmap filtering and management responses · review and sign-off with notes, ledger timeline and inclusion proofs · roll-forward |
+| **Reporting** | Deliverables: workpaper, report of factual findings, sealed proof pack, review JSON and PDF, portfolio |
+| **Tools** | Hash-verified upload-to-run · citation-first question answering · methodology and data reference |
 
 A legacy Streamlit workbench ([`src/dpr_trace/app.py`](src/dpr_trace/app.py)) shares the same engine, storage and exports.
 
@@ -305,7 +313,7 @@ A legacy Streamlit workbench ([`src/dpr_trace/app.py`](src/dpr_trace/app.py)) sh
 | GET | `/api/runs` · `/api/runs/{id}/package` · `/stats` · `/reconciliation` · `/deviation` | Runs and their persisted results |
 | GET | `/api/runs/{id}/evidence/search` · `/evidence/{eid}/crop` · `/evidence/{eid}/page` | Evidence search and cited source crops |
 | POST | `/api/runs/{id}/findings/{fid}/decision` | Record a finding disposition (409 once archived) |
-| GET | `/api/runs/{id}/assurance` | Whole cockpit: tiles, materiality, SAD, sampling, forensics, assertions, register, state, seal, chain |
+| GET | `/api/runs/{id}/assurance` | Whole engagement view: tiles, materiality, SAD, sampling, forensics, assertions, register, state, seal, chain |
 | GET | `/api/runs/{id}/assurance/sampling?confidence=&tolerable_inr=&expected_pct=&seed=` | Re-plan MUS with overrides (exploration only) |
 | GET | `/api/runs/{id}/assurance/what-if?overall_pct=&performance_pct=` | Materiality sensitivity |
 | GET | `/api/runs/{id}/ledger` · `/ledger/verify` | Ledger events; re-derive the seal and replay the chain from storage |
@@ -352,7 +360,7 @@ python scripts/validate_run.py \
   --assurance
 ```
 
-`--assurance` writes `workpaper.xlsx`, `factual_findings.pdf`, `seal.json` and `assurance.json` next to the review package. Verify a proof pack downloaded from the console with:
+`--assurance` writes `workpaper.xlsx`, `factual_findings.pdf`, `seal.json` and `assurance.json` next to the review package. Verify a proof pack downloaded from the workspace with:
 
 ```bash
 python scripts/verify_seal.py dpr-trace-proof-<run_id>.zip --record <finding_id>
@@ -553,7 +561,7 @@ src/dpr_trace/
   adapters/ extractors/     PDF, workbook and drawing input
   rules/                    deterministic check implementations
   llm/                      provider selection, narration and evidence verifier
-  web/                      console assets served by FastAPI
+  web/                      Assurance Workspace assets served by FastAPI
   validation.py             validation orchestration
   storage.py                SQLite ledger, review events, governance chain, search
   deviation.py              finding grouping and fix previews
@@ -569,7 +577,7 @@ tests/                      unit and end-to-end regression tests
 docker compose up --build
 ```
 
-The console is served at <http://127.0.0.1:8000>, and SQLite state persists in a named volume. The container runs with a read-only root filesystem, dropped capabilities and no-new-privileges. It is a local evaluation deployment, not a hardened multi-tenant service.
+The workspace is served at <http://127.0.0.1:8000>, and SQLite state persists in a named volume. The container runs with a read-only root filesystem, dropped capabilities and no-new-privileges. It is a local evaluation deployment, not a hardened multi-tenant service.
 
 ## Limits and boundaries
 
