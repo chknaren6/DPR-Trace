@@ -19,8 +19,21 @@ PDFs/XLSX ──► extractors (pdfplumber/PyMuPDF, openpyxl)
                 ├──► deviation.analyze_deviation() (grouping, priorities,
                 │    internal contradictions, fix previews)
                 ├──► llm.agent + verifier (optional narration)
-                └──► exporters (review_package.json/.pdf, proof-pack ZIP)
+                ├──► assurance.build_assurance() — engagement layer:
+                │    materiality/SAD (ISA 320/450), MUS (ISA 530),
+                │    forensics (ISA 240/520), assertions + issue register,
+                │    maker-checker workflow (ISA 220), Merkle seal +
+                │    hash-chained governance ledger (ISA 230)
+                └──► exporters (review_package.json/.pdf, sealed proof-pack
+                     ZIP, workpaper .xlsx, factual-findings .pdf)
 ```
+
+The Assurance Suite is specified in
+[`ASSURANCE_METHODOLOGY.md`](ASSURANCE_METHODOLOGY.md). It never alters a
+check outcome. It reads the persisted run plus the governance ledger, and
+it writes only append-only `governance_event` rows. Those rows are
+hash-chained from a genesis bound to the run's Merkle content seal, and
+SQLite triggers refuse UPDATE and DELETE on them.
 
 Two interfaces over the same engine: the **web console**
 (`dpr_trace.server` — FastAPI + dependency-free HTML/JS, views for
@@ -121,8 +134,13 @@ UI: verified text + badge (provider · model · blocked-claim count)
   the persisted package; `scripts/propose_manifest.py` drafts
   scope-manifest entries for a new DPR; `scripts/batch_validate.py`
   produces `portfolio_summary.json` across projects.
-- Export tab → demo proof pack ZIP (review_package.json + run_stats.json
-  + counts.md).
+- Export tab → sealed proof pack ZIP, containing:
+  - review_package.json, run_stats.json and counts.md;
+  - seal.json, ledger.json, assurance.json and VERIFY.md.
+
+  `scripts/verify_seal.py` recomputes the Merkle root from the package,
+  replays the ledger from its seal-anchored genesis, and checks per-record
+  inclusion proofs offline.
 
 ## Deployment
 
@@ -136,7 +154,12 @@ UI: verified text + badge (provider · model · blocked-claim count)
 
 ## Verification
 
-- 77 unit tests (`PYTHONPATH=src python -m unittest discover -s tests`):
+- 104 unit tests (`PYTHONPATH=src python -m unittest discover -s tests`):
+  the 27 in `test_assurance.py` cover MUS factors, selection and bounds;
+  χ²/binomial tails and the forensic signals; materiality and SAD; seal
+  and inclusion proofs; chain tamper codes and append-only triggers;
+  segregation of duties, the partner gate and the archive lock (incl.
+  HTTP 409); and offline proof-pack verification. The remaining tests cover:
   money paise, run_stats, reconciliation sums, deviation grouping +
   internal-conflict + fix-preview, verifier fabrication rejection,
   provider selection/fallback, LLM surfaces (sanitize gate, narrator

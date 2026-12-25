@@ -40,7 +40,7 @@ from dpr_trace.rules.severity_policy import (
 )
 
 
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 
 
 @dataclass(frozen=True)
