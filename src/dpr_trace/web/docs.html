@@ -3,58 +3,74 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DPR Trace — Methodology &amp; Data</title>
+<title>Methodology &amp; data — DPR Trace</title>
 <link rel="stylesheet" href="/assets/styles.css">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23d9a852'/><path d='M4 17 L20 17' stroke='%23171207' stroke-width='2'/><path d='M8 17 L8 13 M12 17 L12 10 M16 17 L16 13' stroke='%23171207' stroke-width='2'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5' fill='%230c2340'/><path d='M6 16.5h12M8 16.5v-4M12 16.5V8M16 16.5v-6' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'/></svg>">
 </head>
 <body>
-<div class="shell">
-  <aside class="side">
-    <div class="brand">
-      <div class="mark">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-          <path d="M3 17 L21 17" stroke="#d9a852" stroke-width="1.9" stroke-linecap="round"/>
-          <path d="M7 17 L7 12.5 M12 17 L12 9 M17 17 L17 12.5" stroke="#d9a852" stroke-width="1.9" stroke-linecap="round"/>
-          <circle cx="12" cy="6" r="1.8" fill="#e8ede9"/>
-        </svg>
-      </div>
-      <div>
-        <div class="name">DPR Trace</div>
-        <div class="tag">Methodology &amp; Data</div>
-      </div>
-    </div>
-    <nav class="nav">
-      <div class="sec">Reference</div>
-      <a href="/" >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
-        ← Back to workbench</a>
-      <a href="#pipeline">Pipeline</a>
-      <a href="#rules">Rule catalog</a>
-      <a href="#assurance">Assurance methodology</a>
-      <a href="#coverage">Check coverage</a>
-      <a href="#eda">Run analytics</a>
-      <a href="#recon">Reconciliation</a>
-      <a href="#prov">Provenance</a>
-      <a href="#limits">Limits</a>
+<header class="gh">
+  <a class="gh-brand" href="/#/engagement" aria-label="DPR Trace home">
+    <span class="gh-mark" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 18h14M7.5 18v-5M12 18V7M16.5 18v-8"/></svg>
+    </span>
+    <span class="gh-name">DPR Trace</span>
+    <span class="gh-product">Assurance Workspace</span>
+  </a>
+  <div class="gh-eng" id="gh-eng"></div>
+  <div class="gh-spacer"></div>
+  <a class="gh-icon" href="/docs.html" title="Methodology and data" aria-label="Methodology and data">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01"/></svg>
+  </a>
+</header>
+
+<div class="app">
+  <aside class="sb" aria-label="Methodology sections">
+    <nav class="nav" id="nav">
+      <a href="/#/engagement">
+        <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+        <span>Back to workspace</span></a>
+      <div class="nav-sec">Methodology &amp; data</div>
+      <a href="#pipeline" data-sec="pipeline">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg>
+        <span>How a result is produced</span></a>
+      <a href="#rules" data-sec="rules">
+        <svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/></svg>
+        <span>Rule catalogue</span></a>
+      <a href="#assurance" data-sec="assurance">
+        <svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v6c0 4.4 3.2 7.8 7.5 9 4.3-1.2 7.5-4.6 7.5-9V6z"/></svg>
+        <span>Assurance methodology</span></a>
+      <a href="#coverage" data-sec="coverage">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span>Check coverage</span></a>
+      <a href="#eda" data-sec="eda">
+        <svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V5M16 20v-6M22 20H2"/></svg>
+        <span>Run analytics</span></a>
+      <a href="#recon" data-sec="recon">
+        <svg viewBox="0 0 24 24"><path d="M4 7h13M13 3l4 4-4 4"/><path d="M20 17H7M11 13l-4 4 4 4"/></svg>
+        <span>Reconciliation</span></a>
+      <a href="#prov" data-sec="prov">
+        <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
+        <span>Provenance</span></a>
+      <a href="#limits" data-sec="limits">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+        <span>Limitations</span></a>
     </nav>
-    <div class="side-foot">
-      <div class="llm-card">
-        <div class="row"><span class="dot on"></span><span>Deterministic core</span></div>
-        <div class="meta">No LLM decides any result — narration is verified against evidence.</div>
-      </div>
+    <div class="sb-foot">
+      <div class="row"><span class="dot ok"></span>Deterministic core — no model decides a result</div>
     </div>
   </aside>
-  <div class="main">
-    <div class="topbar">
-      <div class="crumb">DPR Trace <b>· Methodology &amp; data</b></div>
-      <div class="spacer"></div>
-      <div class="runsel">
-        <span class="mono" style="font-size:10.5px;color:var(--faint)">RUN</span>
-        <select id="run-select"></select>
-      </div>
+
+  <main class="main">
+    <div class="ctx">
+      <div class="ctx-crumb"><a href="/#/engagement">Workspace</a><span class="sep">/</span><b>Methodology &amp; data</b></div>
+      <div class="ctx-spacer"></div>
+      <label class="ctx-run">
+        <span>Validation run</span>
+        <select id="run-select" aria-label="Validation run"></select>
+      </label>
     </div>
     <div class="view" id="view"></div>
-  </div>
+  </main>
 </div>
 <script type="module" src="/assets/docs.js"></script>
 </body>

@@ -1,40 +1,25 @@
-/* DPR Trace console — shared API client, DOM helpers, SVG charts. */
+/* DPR Trace — shared API client, UI components, labels and SVG charts. */
 
 export const api = {
-  async get(path) {
-    const r = await fetch(path);
-    if (!r.ok) {
-      let msg = `${r.status}`;
-      try { msg = (await r.json()).detail || msg; } catch {}
-      throw new Error(msg);
-    }
-    return r.json();
-  },
+  async get(path) { return handle(await fetch(path)); },
   async post(path, body) {
-    const r = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!r.ok) {
-      let msg = `${r.status}`;
-      try { msg = (await r.json()).detail || msg; } catch {}
-      throw new Error(msg);
-    }
-    return r.json();
+    return handle(await fetch(path, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }));
   },
-  async postForm(path, formData) {
-    const r = await fetch(path, { method: "POST", body: formData });
-    if (!r.ok) {
-      let msg = `${r.status}`;
-      try { msg = (await r.json()).detail || msg; } catch {}
-      throw new Error(msg);
-    }
-    return r.json();
-  },
+  async postForm(path, formData) { return handle(await fetch(path, { method: "POST", body: formData })); },
 };
 
-/* ---------- DOM helpers ---------- */
+async function handle(r) {
+  if (!r.ok) {
+    let msg = `${r.status}`;
+    try { msg = (await r.json()).detail || msg; } catch {}
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+/* ---------- DOM ---------- */
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -53,54 +38,214 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
-export const esc = (s) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  }[c]));
-
 export const shortHash = (s, n = 12) => (s ? `${String(s).slice(0, n)}…` : "—");
+export const fmtInt = (n) => (n == null ? "—" : Number(n).toLocaleString("en-IN"));
+export const plural = (n, one, many) => `${fmtInt(n)} ${n === 1 ? one : (many || `${one}s`)}`;
+export const trimDot = (s) => String(s ?? "").replace(/\.\s*$/, "");
 
-export function chip(text, cls = "", opts = {}) {
-  const c = h("span", { class: `chip ${cls}` });
-  if (opts.dot) c.classList.add("dot");
-  c.textContent = text;
-  return c;
+/* Server text is factual but terse: show ₹, resolve "(s)" plurals and
+ * replace internal codes with words. Never changes a number. */
+const CODE_WORDS = {
+  PENDING_OFFICER_ASSESSMENT: "pending assessment", NEEDS_OFFICER_RESOLUTION: "needs resolution",
+  CONFIRMED_MATCH: "confirmed match", CANDIDATE_MATCH: "candidate match", NOT_ASSESSED: "not assessed",
+  "Record-Consistency": "record consistency", "Record-Completeness": "record completeness",
+  "Quantity-Cost": "quantity and cost", "Spec-Compliance": "specification compliance",
+  main_report: "main report", schedule_b: "Schedule B",
+};
+const CODE_RE = new RegExp(`\\b(${Object.keys(CODE_WORDS).join("|")})\\b`, "g");
+export function tidy(s) {
+  return String(s ?? "")
+    .replace(/Rs (-?)([\d,]+(?:\.\d+)?)/g, (_, neg, n) => `${neg ? "−" : ""}₹${n}`)
+    .replace(/([A-Za-z-]+)\(s\)/g, (_, w, off, str) => {
+      const m = str.slice(Math.max(0, off - 48), off).match(/(\d[\d,]*)\D*$/);
+      if (m && m[1].replace(/,/g, "") === "1") return w;
+      return /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`;
+    })
+    .replace(/(\d) PASS\b/g, "$1 passed")
+    .replace(CODE_RE, (k) => CODE_WORDS[k]);
 }
 
-export const outcomeChip = (o) =>
-  chip(o, o === "PASS" ? "pass" : o === "FINDING" ? "find" : "na", { dot: true });
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/* "25 Dec 2026, 08:57" (UTC, as stored). */
+export function fmtDate(ts, { time = true } = {}) {
+  if (!ts) return "—";
+  const m = String(ts).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+  if (!m) return String(ts);
+  const day = `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+  return time && m[4] ? `${day}, ${m[4]}:${m[5]}` : day;
+}
 
-export const sevChip = (s) => chip(s, s || "");
+/* ---------- labels: never show a raw enum to a reviewer ---------- */
 
-export function kicker(text) { return h("div", { class: "kicker" }, text); }
+const sentence = (s) => {
+  const t = String(s ?? "").replaceAll("_", " ").replaceAll("-", " ").trim().toLowerCase();
+  return t ? t[0].toUpperCase() + t.slice(1) : "—";
+};
+
+export const label = {
+  enum: sentence,
+  severity: (s) => ({ PENDING_OFFICER_ASSESSMENT: "Pending assessment" }[s] || sentence(s)),
+  review: (s) => ({
+    OPEN: "Awaiting disposition", PENDING: "Awaiting disposition",
+    NEEDS_OFFICER_RESOLUTION: "Needs resolution", CONFIRMED: "Confirmed",
+    DISMISSED: "Dismissed", ESCALATED: "Escalated",
+  }[s] || sentence(s)),
+  outcome: (s) => ({ PASS: "Pass", FINDING: "Finding", NOT_ASSESSED: "Not assessed" }[s] || sentence(s)),
+  match: (s) => ({ CONFIRMED_MATCH: "Confirmed match", CANDIDATE_MATCH: "Candidate match", UNMATCHED: "No counterpart" }[s] || sentence(s)),
+  quality: (s) => ({ HIGH: "High confidence", MEDIUM: "Medium confidence", LOW: "Low confidence" }[s] || sentence(s)),
+  role: (s) => ({ main_report: "Main report", schedule_b: "Schedule B" }[s] || sentence(s)),
+  status: (s) => ({ FIELDWORK: "Fieldwork", IN_REVIEW: "In review", READY_FOR_PARTNER: "Ready for partner", ARCHIVED: "Archived" }[s] || sentence(s)),
+  event: (s) => ({
+    SIGNOFF: "Sign-off", NOTE_RAISED: "Review note raised", NOTE_RESPONDED: "Note response",
+    NOTE_CLEARED: "Review note cleared", MGMT_RESPONSE: "Management response",
+    SAMPLE_RESULT: "Vouching result", DECISION: "Finding disposition",
+  }[s] || sentence(s)),
+  actorRole: (s) => ({ PREPARER: "Preparer", REVIEWER: "Reviewer", PARTNER: "Engagement partner", MANAGEMENT: "Client management" }[s] || sentence(s)),
+};
+
+export const tone = {
+  severity: (s) => ({ Critical: "red", Major: "red", Minor: "amber", Advisory: "grey", PENDING_OFFICER_ASSESSMENT: "amber" }[s] || "grey"),
+  review: (s) => ({ CONFIRMED: "blue", DISMISSED: "grey", ESCALATED: "violet", NEEDS_OFFICER_RESOLUTION: "amber", OPEN: "amber", PENDING: "amber" }[s] || "grey"),
+  outcome: (s) => ({ PASS: "green", FINDING: "red", NOT_ASSESSED: "grey" }[s] || "grey"),
+  rating: (s) => ({ High: "red", Medium: "amber", Low: "green" }[s] || "grey"),
+  rag: (s) => ({ red: "red", amber: "amber", green: "green", grey: "grey" }[s] || "grey"),
+};
+
+export const isPending = (f) => ["OPEN", "PENDING", "NEEDS_OFFICER_RESOLUTION"].includes(f.review_status);
+
+/* ---------- components ---------- */
+
+export function pill(text, t = "grey", { dot = false, title } = {}) {
+  return h("span", { class: `pill ${t}${dot ? " dot" : ""}`, title }, text);
+}
+export const ragPill = (level, text) =>
+  pill(text || { red: "Red", amber: "Amber", green: "Green", grey: "Not assessed" }[level] || level, tone.rag(level), { dot: true });
+export const sevPill = (s) => pill(label.severity(s), tone.severity(s));
+export const reviewPill = (s) => pill(label.review(s), tone.review(s), { dot: true });
+export const outcomePill = (s) => pill(label.outcome(s), tone.outcome(s), { dot: true });
+export const tag = (text, cls = "") => h("span", { class: `tag ${cls}` }, text);
+
+const ICONS = {
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+  shield: '<path d="M12 3 4.5 6v6c0 4.4 3.2 7.8 7.5 9 4.3-1.2 7.5-4.6 7.5-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+};
+export function icon(name, size = 14) {
+  const s = h("span", { style: "display:inline-flex" });
+  s.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ""}</svg>`;
+  return s.firstChild;
+}
+
+/* Button or link. kind: primary | secondary | ghost; size: sm | xs */
+export function btn(text, { kind = "secondary", size = "", href, download, onClick, ic, title, disabled } = {}) {
+  const cls = `btn${kind !== "secondary" ? ` btn-${kind}` : ""}${size ? ` btn-${size}` : ""}`;
+  const el = href
+    ? h("a", { class: cls, href, download: download ? "" : null, title })
+    : h("button", { class: cls, type: "button", title, disabled: disabled || null });
+  if (ic) el.append(icon(ic));
+  el.append(text);
+  if (onClick) el.addEventListener("click", onClick);
+  return el;
+}
+
+export function pageHeader({ eyebrow, title, sub, actions } = {}) {
+  return h("div", { class: "ph" },
+    h("div", { class: "ph-main" },
+      eyebrow ? h("div", { class: "ph-eyebrow" }, eyebrow) : null,
+      h("h1", {}, title),
+      sub ? h("p", { class: "ph-sub" }, sub) : null),
+    actions?.length ? h("div", { class: "ph-actions" }, actions) : null);
+}
+
+/* Card with optional header. */
+export function card({ title, sub, actions, flush = false, footer, cls = "", id } = {}, ...body) {
+  const head = title || actions
+    ? h("div", { class: "card-h" },
+        h("div", { class: "t" }, typeof title === "string" ? h("h2", {}, title) : title, sub ? h("div", { class: "hint" }, sub) : null),
+        actions ? h("div", { class: "row" }, actions) : null)
+    : null;
+  return h("div", { class: `card ${cls}`, id },
+    head, h("div", { class: `card-b${flush ? " flush" : ""}` }, body),
+    footer ? h("div", { class: "card-f" }, footer) : null);
+}
+
+export function kpi({ label: l, value, sub, t = "", badge, href } = {}) {
+  return h(href ? "a" : "div", { class: `card kpi${t ? ` t-${t}` : ""}`, href },
+    h("div", { class: "k-l" }, h("span", {}, l), badge || null),
+    h("div", { class: "k-v" }, value),
+    sub ? h("div", { class: "k-s" }, sub) : null);
+}
+
+/* cols: strings or {label, num, cls}; rows: arrays of cells. */
+export function table(cols, rows, opts = {}) {
+  const spec = cols.map((c) => (typeof c === "string" ? { label: c } : c));
+  const numIdx = new Set(opts.numCols || []);
+  spec.forEach((c, i) => { if (c.num) numIdx.add(i); });
+  const thead = h("thead", {}, h("tr", {}, spec.map((c, i) => h("th", { class: numIdx.has(i) ? "num" : c.cls || null, style: c.width ? `width:${c.width}` : null }, c.label))));
+  const tbody = h("tbody", {}, rows.map((r, ri) => {
+    const tr = h("tr", { class: [opts.onRow ? "click" : "", opts.selected?.(ri) ? "sel" : ""].join(" ").trim() || null },
+      r.map((cell, i) => h("td", { class: [numIdx.has(i) ? "num" : "", spec[i]?.td || ""].join(" ").trim() || null },
+        cell instanceof Node ? cell : String(cell ?? "—"))));
+    if (opts.onRow) tr.addEventListener("click", () => opts.onRow(ri));
+    return tr;
+  }));
+  const foot = opts.foot ? h("tfoot", {}, h("tr", {}, opts.foot.map((cell, i) =>
+    h("td", { class: numIdx.has(i) ? "num" : null }, cell instanceof Node ? cell : String(cell ?? ""))))) : null;
+  return h("div", { class: `tbl-wrap${opts.bare ? " bare" : ""}` },
+    h("table", { class: `tbl${opts.compact ? " compact" : ""}` }, thead, tbody, foot));
+}
+
+export function dl(pairs) {
+  return h("dl", { class: "dl" }, pairs.filter(Boolean).flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v ?? "—")]));
+}
+
+/* Segmented control: options [{key, label, count}] */
+export function seg(options, active, onChange) {
+  return h("div", { class: "seg", role: "tablist" }, options.map((o) =>
+    h("button", { type: "button", class: o.key === active ? "on" : null, role: "tab", onclick: () => onChange(o.key) },
+      o.label, o.count != null ? h("span", { class: "n" }, fmtInt(o.count)) : null)));
+}
+
+export function banner(t, ...content) {
+  const ic = { warn: "alert", err: "alert", ok: "check" }[t] || "info";
+  return h("div", { class: `banner ${t || ""}` }, icon(ic, 16), h("div", {}, content));
+}
 
 export function toast(msg, isErr = false) {
-  const t = h("div", { class: `toast${isErr ? " err" : ""}` }, msg);
+  const t = h("div", { class: `toast${isErr ? " err" : ""}`, role: "status" }, h("div", {}, msg));
   document.body.append(t);
-  setTimeout(() => { t.style.opacity = "0"; t.style.transition = "opacity .3s"; }, 3600);
-  setTimeout(() => t.remove(), 4000);
+  setTimeout(() => { t.style.opacity = "0"; t.style.transition = "opacity .3s"; }, 3800);
+  setTimeout(() => t.remove(), 4200);
 }
 
-export function skeleton(height = 120) {
-  return h("div", { class: "skel", style: `min-height:${height}px` });
+export const skeleton = (height = 120) => h("div", { class: "skel", style: `min-height:${height}px` });
+
+export function emptyState(msg, title, { boxed = false } = {}) {
+  return h("div", { class: `empty${boxed ? " boxed" : ""}` }, title ? h("b", {}, title) : null, msg);
 }
 
-export function emptyState(msg) {
-  return h("div", { class: "empty" }, msg);
+/* ---------- people ---------- */
+
+const AV_COLORS = ["#3e5c86", "#5b4a8a", "#2f6f6a", "#8a5a2b", "#7a3e5c", "#46628f", "#3f6e3f", "#6b5d3e"];
+export const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+export function avatar(name, size = "") {
+  if (!name) return h("span", { class: `avatar avatar-none ${size}` }, "");
+  let x = 0;
+  for (const c of String(name)) x = (x * 31 + c.charCodeAt(0)) >>> 0;
+  return h("span", { class: `avatar ${size}`, style: `background:${AV_COLORS[x % AV_COLORS.length]}`, title: name }, initials(name));
+}
+export function person(name, sub, size = "sm") {
+  return h("div", { class: "person" }, avatar(name, size), h("div", { class: "pt" }, h("b", {}, name || "—"), sub ? h("span", {}, sub) : null));
 }
 
-export function table(headers, rows, opts = {}) {
-  const thead = h("thead", {}, h("tr", {}, headers.map((hd) => h("th", {}, hd))));
-  const tbody = h("tbody", {}, rows.map((r) =>
-    h("tr", {}, r.map((cell, i) =>
-      h("td", { class: opts.numCols?.includes(i) ? "num" : "" },
-        cell instanceof Node ? cell : String(cell ?? "—"))
-    ))
-  ));
-  return h("div", { class: "tbl-wrap" }, h("table", { class: "tbl" }, thead, tbody));
-}
-
-/* ---------- engagement helpers ---------- */
+/* ---------- money ---------- */
 
 /* Indian-grouped rupees from integer paise (display only; never re-parsed). */
 export function inr(paise, { symbol = true, dp = 2 } = {}) {
@@ -121,10 +266,7 @@ export function inrShort(paise) {
   return `${sign}₹${v.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 }
 
-export function ragChip(level, text) {
-  const label = text || { red: "RED", amber: "AMBER", green: "GREEN", grey: "N/A" }[level] || level;
-  return chip(label, `rag ${level}`, { dot: true });
-}
+/* ---------- identity ---------- */
 
 const IDENTITY_KEY = "dpr_identity";
 export function identity() {
@@ -135,151 +277,131 @@ export function setIdentity(value) {
   document.dispatchEvent(new CustomEvent("identity-changed", { detail: value }));
 }
 
-/* Modal dialog; returns { close }. body: Node; actions: [{label, cls, onClick}] */
+/* Modal dialog; returns { close }. actions: [{label, kind, onClick(close)}] */
 export function modal(title, body, actions = []) {
   const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey); };
   const onKey = (e) => { if (e.key === "Escape") close(); };
   const wrap = h("div", { class: "modal-wrap", onclick: (e) => { if (e.target === wrap) close(); } },
     h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title },
-      h("div", { class: "modal-h" }, h("h2", {}, title),
-        h("button", { class: "btn ghost sm", onclick: close, "aria-label": "Close" }, "✕")),
+      h("div", { class: "modal-h" }, h("h2", {}, title), h("button", { class: "x-btn", onclick: close, "aria-label": "Close" }, "×")),
       h("div", { class: "modal-b" }, body),
       actions.length ? h("div", { class: "modal-f" }, actions.map((a) =>
-        h("button", { class: `btn ${a.cls || ""}`, onclick: () => a.onClick(close) }, a.label))) : null));
+        btn(a.label, { kind: a.kind || "secondary", onClick: () => a.onClick(close) }))) : null));
   document.body.append(wrap);
   document.addEventListener("keydown", onKey);
-  setTimeout(() => wrap.querySelector("input,select,textarea,button.primary")?.focus(), 30);
+  setTimeout(() => wrap.querySelector("input,select,textarea,.btn-primary")?.focus(), 30);
   return { close };
 }
 
-export function fmtInt(n) {
-  return n == null ? "—" : Number(n).toLocaleString("en-IN");
-}
-
-/* count-up animation for KPI numbers */
-export function countUp(el, target, ms = 650) {
-  const t0 = performance.now();
-  const from = 0;
-  const tick = (t) => {
-    const p = Math.min(1, (t - t0) / ms);
-    const eased = 1 - Math.pow(1 - p, 3);
-    el.textContent = fmtInt(Math.round(from + (target - from) * eased));
-    if (p < 1) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-}
-
-/* ---------- SVG charts ---------- */
+/* ---------- charts (light theme) ---------- */
 
 const NS = "http://www.w3.org/2000/svg";
-const COLORS = { pass: "#3ebf7c", find: "#e0703b", na: "#67746d", acc: "#d9a852", crit: "#d95353" };
-export { COLORS };
+export const COLORS = {
+  pass: "#17b26a", find: "#f04438", na: "#98a2b3", brand: "#1f5fad", amber: "#f79009",
+  muted: "#d0d5dd", grid: "#eaecf0", axis: "#667085", ink: "#101828", blue: "#2e90fa",
+};
 
 export function svgEl(name, attrs = {}) {
   const el = document.createElementNS(NS, name);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   return el;
 }
-
-export function chartCard(title, ...nodes) {
-  return h("div", { class: "card" }, h("div", { class: "chart" }, h("div", { class: "c-t" }, title), ...nodes));
+function svgText(x, y, text, attrs = {}) {
+  const t = svgEl("text", { x, y, fill: COLORS.axis, "font-size": "11", "font-family": "inherit", ...attrs });
+  t.textContent = text;
+  return t;
 }
 
-/* Donut: segments = [{label, value, color}] */
-export function donut(segments, { size = 190, hole = 0.64, centerLabel } = {}) {
+export function donut(segments, { centerLabel = "total" } = {}) {
   const total = segments.reduce((a, s) => a + s.value, 0) || 1;
-  const R = 80, C = 2 * Math.PI * R;
-  const svg = svgEl("svg", { viewBox: "0 0 200 200" });
+  const R = 78, C = 2 * Math.PI * R;
+  const svg = svgEl("svg", { viewBox: "0 0 200 200", class: "chart", style: "max-width:190px;margin:0 auto" });
+  svg.append(svgEl("circle", { cx: 100, cy: 100, r: R, fill: "none", stroke: COLORS.grid, "stroke-width": 22 }));
   let offset = 0;
   for (const s of segments) {
     if (!s.value) continue;
     const frac = s.value / total;
-    const circle = svgEl("circle", {
-      cx: 100, cy: 100, r: R, fill: "none",
-      stroke: s.color, "stroke-width": 200 * (1 - hole) * 0.5,
-      "stroke-dasharray": `${frac * C} ${C}`,
-      "stroke-dashoffset": -offset * C,
-      transform: "rotate(-90 100 100)",
+    const c = svgEl("circle", {
+      cx: 100, cy: 100, r: R, fill: "none", stroke: s.color, "stroke-width": 22,
+      "stroke-dasharray": `${frac * C} ${C}`, "stroke-dashoffset": -offset * C, transform: "rotate(-90 100 100)",
     });
-    circle.append(svgEl("title", {}));
-    circle.querySelector("title").textContent = `${s.label}: ${s.value}`;
-    svg.append(circle);
+    const tt = svgEl("title"); tt.textContent = `${s.label}: ${fmtInt(s.value)}`; c.append(tt);
+    svg.append(c);
     offset += frac;
   }
-  const t1 = svgEl("text", { x: 100, y: 96, "text-anchor": "middle", fill: "#e8ede9", "font-size": "30", "font-weight": "640", "font-family": "var(--mono)" });
-  t1.textContent = total;
-  const t2 = svgEl("text", { x: 100, y: 118, "text-anchor": "middle", fill: "#5d6a63", "font-size": "11", "font-family": "var(--mono)" });
-  t2.textContent = centerLabel || "total";
-  svg.append(t1, t2);
-  const legend = h("div", { style: "display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:var(--muted)" },
-    segments.map((s) => h("span", {},
-      h("span", { style: `display:inline-block;width:7px;height:7px;border-radius:50%;background:${s.color};margin-right:6px` }),
-      `${s.label} · ${s.value}`)));
-  return h("div", { style: "display:flex;flex-direction:column;align-items:center" }, svg, legend);
+  svg.append(svgText(100, 100, fmtInt(total), { "text-anchor": "middle", fill: COLORS.ink, "font-size": "26", "font-weight": "600" }),
+    svgText(100, 120, centerLabel, { "text-anchor": "middle" }));
+  return h("div", {}, svg, legend(segments.map((s) => ({ ...s, label: `${s.label} · ${fmtInt(s.value)}` }))));
 }
 
-/* Horizontal bar rows: [{label, value, color, title}] */
-export function hbars(rows, { color = COLORS.acc } = {}) {
+export function legend(items) {
+  return h("div", { class: "legend", style: "justify-content:center" },
+    items.map((s) => h("span", {}, h("i", { style: `background:${s.color}` }), s.label)));
+}
+
+export function hbars(rows, { color = COLORS.brand } = {}) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return h("div", {}, rows.map((r) =>
-    h("div", { class: "bar-row", title: r.title || r.label },
-      h("div", { class: "lb", title: r.label }, r.label),
-      h("div", { class: "tr" },
-        h("div", { class: "fill", style: `width:${(r.value / max) * 100}%;background:${r.color || color}` })),
-      h("div", { class: "v" }, r.value))));
+    h("div", { class: "hbar", title: r.title || `${r.label}: ${r.value}` },
+      h("div", { class: "lb" }, r.label),
+      h("div", { class: "tr" }, h("div", { class: "fl", style: `width:${(r.value / max) * 100}%;background:${r.color || color}` })),
+      h("div", { class: "v" }, fmtInt(r.value)))));
 }
 
-/* Stacked single bar: [{label, value, color}] — shows composition */
-export function stackBar(segments, { height = 14 } = {}) {
+export function stackBar(segments) {
   const total = segments.reduce((a, s) => a + s.value, 0) || 1;
-  const bar = h("div", { style: `display:flex;height:${height}px;border-radius:7px;overflow:hidden;background:var(--panel-3)` },
-    segments.filter((s) => s.value).map((s) =>
-      h("div", { style: `width:${(s.value / total) * 100}%;background:${s.color}`, title: `${s.label}: ${s.value}` })));
-  const legend = h("div", { style: "display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:var(--muted)" },
-    segments.map((s) => h("span", {},
-      h("span", { style: `display:inline-block;width:7px;height:7px;border-radius:50%;background:${s.color};margin-right:6px` }),
-      `${s.label} ${s.value}`)));
-  return h("div", {}, bar, legend);
+  return h("div", {},
+    h("div", { class: "stackbar" }, segments.filter((s) => s.value).map((s) =>
+      h("div", { style: `width:${(s.value / total) * 100}%;background:${s.color}`, title: `${s.label}: ${fmtInt(s.value)}` }))),
+    h("div", { class: "legend" }, segments.map((s) => h("span", {}, h("i", { style: `background:${s.color}` }), `${s.label} ${fmtInt(s.value)}`))));
 }
 
-/* Scatter: points = [{x, y, label, color, title}]; yCats = ordered labels */
+/* Scatter: points = [{x, y, color, title}]; yCats = ordered labels */
 export function scatter(points, yCats, { xLabel = "", height = 300 } = {}) {
-  const W = 720, H = height, PL = 150, PR = 20, PT = 14, PB = 30;
+  const W = 760, H = height, PL = 170, PR = 16, PT = 10, PB = 30;
   const xs = points.map((p) => p.x);
   const xMin = Math.min(...xs), xMax = Math.max(...xs);
   const pad = Math.max(1, (xMax - xMin) * 0.04);
-  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "xMidYMid meet" });
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart" });
   const fx = (x) => PL + ((x - (xMin - pad)) / ((xMax + pad) - (xMin - pad))) * (W - PL - PR);
   const fy = (cat) => PT + (yCats.indexOf(cat) + 0.5) * ((H - PT - PB) / Math.max(1, yCats.length));
   for (const cat of yCats) {
     const y = fy(cat);
-    svg.append(svgEl("line", { x1: PL, x2: W - PR, y1: y, y2: y, stroke: "#222b26", "stroke-width": "1" }));
-    const t = svgEl("text", { x: PL - 8, y: y + 4, "text-anchor": "end", fill: "#8f9b93", "font-size": "10.5", "font-family": "var(--mono)" });
-    t.textContent = cat.length > 22 ? cat.slice(0, 21) + "…" : cat;
-    t.append(svgEl("title", {}));
-    t.querySelector("title").textContent = cat;
-    svg.append(t);
+    svg.append(svgEl("line", { x1: PL, x2: W - PR, y1: y, y2: y, stroke: COLORS.grid }));
+    svg.append(svgText(PL - 10, y + 4, cat.length > 24 ? `${cat.slice(0, 23)}…` : cat, { "text-anchor": "end", fill: "#344054" }));
   }
   for (let i = 0; i <= 4; i++) {
     const xv = xMin + ((xMax - xMin) * i) / 4;
-    const t = svgEl("text", { x: fx(xv), y: H - 8, "text-anchor": "middle", fill: "#5d6a63", "font-size": "10", "font-family": "var(--mono)" });
-    t.textContent = Math.round(xv).toLocaleString("en-IN");
-    svg.append(t);
+    svg.append(svgText(fx(xv), H - 8, Math.round(xv).toLocaleString("en-IN"), { "text-anchor": "middle" }));
   }
   for (const p of points) {
-    const c = svgEl("circle", {
-      cx: fx(p.x), cy: fy(p.y), r: p.color === COLORS.find ? 4.5 : 3.2,
-      fill: p.color, "fill-opacity": p.color === COLORS.find ? 0.95 : 0.55,
-    });
-    const tt = svgEl("title", {});
-    tt.textContent = p.title || `${p.y} · ${p.x}`;
-    c.append(tt);
+    const hot = p.color === COLORS.find;
+    const c = svgEl("circle", { cx: fx(p.x), cy: fy(p.y), r: hot ? 4.5 : 3.2, fill: p.color, "fill-opacity": hot ? 0.95 : 0.6 });
+    const tt = svgEl("title"); tt.textContent = p.title || `${p.y} · ${p.x}`; c.append(tt);
     svg.append(c);
   }
-  if (xLabel) {
-    const t = svgEl("text", { x: (W + PL) / 2, y: H - 8, "text-anchor": "middle", fill: "#5d6a63", "font-size": "10", "font-family": "var(--mono)" });
-    t.textContent = xLabel;
-    svg.append(t);
-  }
+  if (xLabel) svg.append(svgText(W - PR, H - 8, xLabel, { "text-anchor": "end" }));
   return svg;
+}
+
+/* ---------- rule catalogue (display names) ---------- */
+
+export const RULE_NAMES = {
+  "R-CH-01": "Chainage parity",
+  "R-ST-01": "Span arrangement parity",
+  "R-PR-01": "Presence parity",
+  "R-CNT-01": "Declared counts",
+  "R-COV-01": "Table coverage",
+  "R-BOQ-01": "Quantity × rate recalculation",
+  "R-BOQ-02": "Workbook integrity",
+  "R-CODE-01": "Specification compliance",
+  "R-TXT-01": "Text-layer readability",
+  "R-COMP-01": "Completeness checklist",
+};
+export const ruleName = (id) => RULE_NAMES[id] || id;
+
+/* "Worksheet Abstract!C277 (quantity)" → "Quantity" */
+export function evidenceRole(locator) {
+  const m = String(locator || "").match(/\(([^)]+)\)\s*$/);
+  return m ? m[1][0].toUpperCase() + m[1].slice(1) : null;
 }

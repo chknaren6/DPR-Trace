@@ -3,100 +3,110 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DPR Trace — Validation & Assurance Console</title>
+<title>DPR Trace — Assurance Workspace</title>
 <link rel="stylesheet" href="/assets/styles.css">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23d9a852'/><path d='M4 17 L20 17' stroke='%23171207' stroke-width='2'/><path d='M8 17 L8 13 M12 17 L12 10 M16 17 L16 13' stroke='%23171207' stroke-width='2'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5' fill='%230c2340'/><path d='M6 16.5h12M8 16.5v-4M12 16.5V8M16 16.5v-6' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'/></svg>">
 </head>
 <body>
-<div class="shell">
-  <aside class="side">
-    <div class="brand">
-      <div class="mark">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-          <path d="M3 17 L21 17" stroke="#d9a852" stroke-width="1.9" stroke-linecap="round"/>
-          <path d="M7 17 L7 12.5 M12 17 L12 9 M17 17 L17 12.5" stroke="#d9a852" stroke-width="1.9" stroke-linecap="round"/>
-          <circle cx="12" cy="6" r="1.8" fill="#e8ede9"/>
-        </svg>
-      </div>
-      <div>
-        <div class="name">DPR Trace</div>
-        <div class="tag">Validation · Assurance</div>
-      </div>
-    </div>
+<header class="gh">
+  <a class="gh-brand" href="#/engagement" aria-label="DPR Trace home">
+    <span class="gh-mark" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 18h14M7.5 18v-5M12 18V7M16.5 18v-8"/></svg>
+    </span>
+    <span class="gh-name">DPR Trace</span>
+    <span class="gh-product">Assurance Workspace</span>
+  </a>
+  <div class="gh-eng" id="gh-eng" aria-live="polite"></div>
+  <div class="gh-spacer"></div>
+  <button class="gh-search" id="palette-btn" type="button" title="Search views, findings and actions">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <span>Search engagement</span>
+    <kbd>Ctrl K</kbd>
+  </button>
+  <a class="gh-icon" href="/docs.html" title="Methodology and data" aria-label="Methodology and data">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01"/></svg>
+  </a>
+  <button class="gh-user" id="whoami" type="button" title="Change who is signing"></button>
+</header>
+
+<div class="app">
+  <aside class="sb" aria-label="Engagement navigation">
     <nav class="nav" id="nav">
-      <div class="sec">Workbench</div>
-      <a href="#/dashboard" data-route="dashboard">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-        Dashboard</a>
-      <a href="#/findings" data-route="findings">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-        Findings</a>
-      <a href="#/evidence" data-route="evidence">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        Evidence</a>
-      <a href="#/deviation" data-route="deviation">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>
-        Deviation Intel</a>
-      <a href="#/drawings" data-route="drawings">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7-4-4-7 7v4h4z"/><path d="M5 21h14"/></svg>
-        Drawings</a>
-      <a href="#/copilot" data-route="copilot">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        Copilot</a>
-      <div class="sec">Assurance</div>
+      <div class="nav-sec">Overview</div>
       <a href="#/engagement" data-route="engagement">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-        Engagement cockpit</a>
+        <svg viewBox="0 0 24 24"><path d="M3 12 12 4l9 8"/><path d="M5 10v10h14V10"/></svg>
+        <span>Engagement overview</span></a>
+      <a href="#/dashboard" data-route="dashboard">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span>Validation summary</span></a>
+
+      <div class="nav-sec">Planning</div>
       <a href="#/materiality" data-route="materiality">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M5 7h14"/><path d="m5 7-3 7a3 3 0 0 0 6 0z"/><path d="m19 7-3 7a3 3 0 0 0 6 0z"/></svg>
-        Materiality &amp; SAD</a>
+        <svg viewBox="0 0 24 24"><path d="M12 3v18M6 21h12"/><path d="M5 7h14"/><path d="m5 7-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/></svg>
+        <span>Materiality</span><span class="nav-wp">WP-F</span></a>
       <a href="#/sampling" data-route="sampling">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="9" cy="17" r="2"/><circle cx="17" cy="18" r="2"/><path d="M3 21h18"/></svg>
-        Audit sampling</a>
+        <svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="2"/><circle cx="17" cy="6" r="2"/><circle cx="9" cy="16" r="2"/><circle cx="18" cy="17" r="2"/><path d="M3 21h18"/></svg>
+        <span>Audit sampling</span><span class="nav-wp">WP-G</span></a>
+
+      <div class="nav-sec">Fieldwork</div>
+      <a href="#/findings" data-route="findings">
+        <svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/></svg>
+        <span>Findings review</span><span class="nav-badge" id="nb-findings" hidden></span></a>
+      <a href="#/evidence" data-route="evidence">
+        <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><circle cx="11" cy="14" r="2.5"/><path d="m13 16 2 2"/></svg>
+        <span>Evidence explorer</span></a>
       <a href="#/forensics" data-route="forensics">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-        Forensic analytics</a>
+        <svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V5M16 20v-6M22 20H2"/></svg>
+        <span>Forensic analytics</span><span class="nav-wp">WP-H</span></a>
+      <a href="#/deviation" data-route="deviation">
+        <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/></svg>
+        <span>Deviation analysis</span></a>
+      <a href="#/drawings" data-route="drawings">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 15l5-5 4 4 3-3 6 6"/></svg>
+        <span>Drawing triage</span></a>
+
+      <div class="nav-sec">Completion</div>
       <a href="#/issues" data-route="issues">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
-        Issue register</a>
+        <svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
+        <span>Issue register</span></a>
       <a href="#/signoff" data-route="signoff">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
-        Review &amp; sign-off</a>
+        <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        <span>Review &amp; sign-off</span><span class="nav-badge warn" id="nb-notes" hidden></span></a>
       <a href="#/compare" data-route="compare">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h13"/><path d="m12 7 5 5-5 5"/><path d="M21 5v14"/></svg>
-        Roll-forward</a>
-      <div class="sec">Run</div>
-      <a href="#/run" data-route="run">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0-12 4 4m-4-4-4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-        New validation</a>
+        <svg viewBox="0 0 24 24"><path d="M4 7h13M13 3l4 4-4 4"/><path d="M20 17H7M11 13l-4 4 4 4"/></svg>
+        <span>Roll-forward</span></a>
+
+      <div class="nav-sec">Reporting</div>
       <a href="#/export" data-route="export">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-        Export</a>
-      <div class="sec">Reference</div>
+        <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15l3 3 3-3"/></svg>
+        <span>Deliverables</span></a>
+
+      <div class="nav-sec">Tools</div>
+      <a href="#/run" data-route="run">
+        <svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        <span>New validation run</span></a>
+      <a href="#/copilot" data-route="copilot">
+        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Ask the evidence</span></a>
       <a href="/docs.html">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-        Methodology &amp; data</a>
+        <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/></svg>
+        <span>Methodology &amp; data</span></a>
     </nav>
-    <div class="side-foot">
-      <div class="llm-card" id="llm-card">
-        <div class="row"><span class="dot off"></span><span id="llm-mode">Checking LLM…</span></div>
-        <div class="meta" id="llm-meta"></div>
-      </div>
-    </div>
+    <div class="sb-foot" id="sb-foot"></div>
   </aside>
-  <div class="main">
-    <div class="topbar">
-      <div class="crumb" id="crumb">DPR Trace <b id="crumb-view"></b></div>
-      <div class="spacer"></div>
-      <button class="kbd-btn" id="palette-btn" title="Command palette">Search <kbd>Ctrl K</kbd></button>
-      <button class="who" id="whoami" title="Who is working on this file"></button>
-      <div class="runsel">
-        <span class="mono" style="font-size:10.5px;color:var(--faint)">RUN</span>
-        <select id="run-select"></select>
-      </div>
+
+  <main class="main">
+    <div class="ctx" id="ctx">
+      <div class="ctx-crumb" id="crumb"></div>
+      <div class="ctx-spacer"></div>
+      <div class="ctx-integrity" id="ctx-integrity"></div>
+      <label class="ctx-run">
+        <span>Validation run</span>
+        <select id="run-select" aria-label="Validation run"></select>
+      </label>
     </div>
     <div class="view" id="view"></div>
-  </div>
+  </main>
 </div>
 <script type="module" src="/assets/app.js"></script>
 </body>

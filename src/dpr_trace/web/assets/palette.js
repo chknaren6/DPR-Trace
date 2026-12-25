@@ -9,7 +9,7 @@ export function initPalette(getItems) {
     const items = getItems();
     let sel = 0;
     let shown = items;
-    const input = h("input", { type: "text", class: "pal-in", placeholder: "Jump to a view, finding or action…", "aria-label": "Command palette" });
+    const input = h("input", { type: "text", class: "pal-in", placeholder: "Search views, findings and actions…", "aria-label": "Command palette" });
     const list = h("div", { class: "pal-list", role: "listbox" });
     const close = () => { wrap?.remove(); wrap = null; };
     const draw = () => {
