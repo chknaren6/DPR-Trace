@@ -1,66 +1,116 @@
+<div align="center">
+
 # DPR Trace
 
-**Evidence-linked validation and engagement-grade assurance for document-heavy project review.**
+**Evidence-linked validation and engagement-grade assurance for infrastructure project reviews**
 
-DPR Trace is a prototype workbench for highway Detailed Project Report (DPR) appraisal. It is built around one principle:
+*Every number traces to a page or a cell. Every sign-off is chained. Every file verifies offline.*
+
+<p>
+<img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white">
+<img alt="FastAPI console" src="https://img.shields.io/badge/console-FastAPI-009688?logo=fastapi&logoColor=white">
+<img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-1F2A44">
+<img alt="104 tests" src="https://img.shields.io/badge/tests-104-2EA44F">
+<img alt="ISA and SA aligned" src="https://img.shields.io/badge/methodology-ISA%20%2F%20SA%20aligned-B08D57">
+<img alt="Deterministic decisions" src="https://img.shields.io/badge/decisions-deterministic%2C%20no%20LLM-5B6573">
+</p>
+
+[Try it](#try-it-the-engagement-demo) ·
+[Engagement lifecycle](#built-around-the-engagement-lifecycle) ·
+[Assurance Suite](#the-assurance-suite) ·
+[Why it is defensible](#why-every-number-is-defensible) ·
+[How it works](#how-it-works) ·
+[Methodology](docs/ASSURANCE_METHODOLOGY.md)
+
+</div>
+
+<br>
+
+![Engagement cockpit on the synthetic engagement demo](docs/assets/assurance-cockpit.png)
+
+Infrastructure projects are approved, financed and audited from bundles of PDF reports, schedules and cost-estimate workbooks. Reviewing one means tying out hundreds of structure rows and thousands of estimate lines by hand. The reviewer must then be able to defend every exception.
+
+**DPR Trace does the tie-out and keeps the record needed to defend it.**
+
+- **Validation engine.** It validates a highway Detailed Project Report (DPR) bundle and cites every result to an exact page, table row, bounding box or workbook cell.
+- **Assurance Suite.** It runs the work the way Big 4 audit, assurance, advisory and forensic teams run an engagement: materiality, sampling, forensic analytics, a risk-rated issue register, maker-checker sign-off and a partner archive lock.
+- **Deliverables.** It produces what those teams hand over: an Excel workpaper file and a report of factual findings. Both are sealed so that anyone can verify them offline.
 
 > **Every result must be reproducible from cited source evidence and a versioned rule.**
+> The system extracts, cross-checks, reconciles and cites. People verify, judge and sign.
 
-The system extracts, cross-checks, reconciles and cites. A human reviewer verifies the evidence and makes the final decision. DPR Trace is therefore not an autonomous approval engine. It is an audit-friendly validation layer that makes repetitive document review faster, more consistent and easier to defend.
+| | |
+| --- | --- |
+| **Built for** | Audit and assurance teams · infrastructure advisory and lenders' technical reviewers · forensic and integrity teams · engagement quality and risk · DPR appraisal officers and the consultants who prepare DPRs |
+| **Goes in** | Hash-pinned digital PDFs and XLSX workbooks, described by a source manifest and a scope manifest |
+| **Comes out** | Cited PASS / FINDING / NOT_ASSESSED results · reviewer decisions · workpaper `.xlsx` · report of factual findings `.pdf` · review JSON and PDF · sealed proof pack |
+| **Never does** | Approve a project, express an audit opinion, or let an LLM decide anything |
+| **Status** | Working prototype (v0.3.0), local deployment, with a fully synthetic demo included |
 
-On top of that engine, the **Assurance Suite** works the way Big 4 audit, assurance, advisory and forensic teams run an engagement:
+## Try it: the engagement demo
 
-- ISA 320/450 materiality and a summary of audit differences;
-- ISA 530 monetary-unit sampling with vouching;
-- ISA 240/520 forensic analytics;
-- a risk-rated issue register with management responses;
-- maker-checker sign-off with review notes and a partner archive lock;
-- a Merkle-sealed, hash-chained file that anyone can verify offline.
+Nothing private is needed. The generator builds a synthetic, engagement-scale project, then validates it:
 
-Its outputs are the deliverables an engagement team hands over: an Excel workpaper file and a report of factual findings.
+- 51 structures described in two reports;
+- a 1,201-line cost estimate;
+- a dozen planted anomalies, listed in `ANSWER_KEY.json`.
 
-![Engagement cockpit — synthetic engagement demo](docs/assets/assurance-cockpit.png)
+Generating and validating the demo takes about two seconds.
 
-## Contents
+```bash
+git clone https://github.com/chknaren6/DPR-Trace.git && cd DPR-Trace
+python3 -m venv .venv && source .venv/bin/activate && pip install -e .
 
-- [At a glance](#at-a-glance)
-- [Assurance Suite](#assurance-suite)
-- [Why this project exists](#why-this-project-exists)
-- [How it works](#how-it-works)
-- [What the current DPR implementation checks](#what-the-current-dpr-implementation-checks)
-- [Who it can help](#who-it-can-help)
-- [Adapting it to other projects](#adapting-it-to-other-projects)
-- [Sample results](#sample-results)
-- [Interfaces](#interfaces)
-- [Quick start](#quick-start)
-- [Configuration](#configuration)
-- [Batch validation and onboarding](#batch-validation-and-onboarding)
-- [Repository map](#repository-map)
-- [Docker](#docker)
-- [Verification and evaluation](#verification-and-evaluation)
-- [Limits and boundaries](#limits-and-boundaries)
+python scripts/generate_engagement_demo.py --run
+cd engagement_demo && PYTHONPATH=../src uvicorn dpr_trace.server:app --port 8000
+```
 
-## At a glance
+```text
+Engagement demo created: …/DPR-Trace/engagement_demo
+  BOQ items: 1201 · stated total Rs 5,24,93,30,067.41
+  planted: 6 structure defects, 6 estimate anomalies
+  run run_4e90…: PASS=1273 | FINDING=16 | NOT_ASSESSED=1 · 16 findings · 3711 evidence · 0.31s
+```
 
-- **Current implementation:** highway DPR appraisal across a Main Report, Schedule B and a cost-estimate workbook.
-- **Inputs:** hash-pinned digital PDFs and XLSX workbooks described by a source manifest.
-- **Outputs:**
-  - cited check results, findings and review decisions;
-  - schema-validated JSON and a review PDF;
-  - an audit workpaper file (`.xlsx`) and a report of factual findings (`.pdf`);
-  - a sealed proof-pack ZIP.
-- **Decision model:** deterministic rules produce evidence-backed outcomes; reviewers confirm, dismiss or escalate findings.
-- **Engagement layer:**
-  - materiality and the summary of audit differences;
-  - MUS sampling;
-  - forensic analytics;
-  - assertion coverage and the issue register;
-  - maker-checker sign-off;
-  - a tamper-evident ledger anchored to a Merkle content seal.
-- **AI boundary:** optional LLMs only rephrase computed results and pass through an evidence verifier; they never decide outcomes.
-- **Reusable pattern:** adaptable to other evidence-heavy reconciliation and review processes after domain-specific scope, extraction and rule work.
+Open <http://127.0.0.1:8000/#/engagement> and walk the engagement:
 
-## Assurance Suite
+1. **Choose who you are.** Use the identity control at the top right. The demo team is one click away: Asha Rao (preparer), Vikram Shah (reviewer) and Meera Nair (partner).
+2. **Plan.** Check materiality and drag the what-if sliders. Review the monetary-unit sample.
+3. **Do the fieldwork.** Vouch a few sampled items. Open the forensic analytics and find the contract-splitting cluster.
+4. **Review.** Raise a review note as the reviewer, respond as the preparer, then clear it. Sign the sections off in order and dispose of the findings.
+5. **Archive.** Sign as partner. The file locks, the report loses its DRAFT watermark, and every later write is refused.
+
+Press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere to jump to a view, finding or export.
+
+## Built around the engagement lifecycle
+
+```mermaid
+flowchart TB
+    subgraph S1["Plan and test"]
+        direction LR
+        P["Plan<br/>materiality · sample"] --> R["Assess risk<br/>forensics"] --> F["Fieldwork<br/>tie-out · vouching"] --> E["Evaluate<br/>vs materiality"]
+    end
+    subgraph S2["Conclude and deliver"]
+        direction LR
+        V["Review<br/>maker-checker"] --> T["Report<br/>deliverables"] --> A["Archive<br/>lock · seal"] -.-> RF["Roll forward<br/>next revision"]
+    end
+    S1 --> S2
+```
+
+| Phase | What the team needs | What DPR Trace provides | Standard |
+| --- | --- | --- | --- |
+| **Plan** | Thresholds and a sample design that can be defended | Overall, performance and clearly-trivial materiality from the *cited* stated total. A monetary-unit sampling plan that can be re-performed | ISA 320 · ISA 530 |
+| **Assess risk** | Where to look first | Benford, approval-threshold avoidance, same-item-different-rate and duplication tests. Rule-to-assertion coverage | ISA 240 · ISA 315 · ISA 520 |
+| **Fieldwork** | Complete, cited testing | 100% deterministic tie-out of structures, declared counts and estimate arithmetic. In-console vouching of sampled items | ISA 500 · ISA 530 |
+| **Evaluate** | Whether the differences matter | Summary of audit differences (factual, judgmental, projected) accumulated against PM and OM. Stringer upper misstatement limit for the sample | ISA 450 · ISA 530 |
+| **Review** | Evidence of who did what | Preparer → reviewer sign-off per workpaper section, with segregation of duties enforced on the server. Review notes that block sign-off. Finding dispositions and management responses | ISA 220 · ISQM 1 |
+| **Report** | Client-ready deliverables | Workpaper file and report of factual findings, generated from the run | ISRS 4400 |
+| **Archive** | A file nobody can quietly change | Partner lock, Merkle content seal, hash-chained governance ledger and an offline verifier | ISA 230 |
+| **Roll forward** | What changed in the next revision | Run-to-run comparison: findings resolved, persisting or new, with a clearance rate | — |
+
+Each ISA cited here has a counterpart among the Standards on Auditing (SA) issued by ICAI. The mapping and every formula are in [`docs/ASSURANCE_METHODOLOGY.md`](docs/ASSURANCE_METHODOLOGY.md).
+
+## The Assurance Suite
 
 The validation engine says *which cited values disagree*. The Assurance Suite answers the questions an engagement team asks next:
 
@@ -70,358 +120,218 @@ The validation engine says *which cited values disagree*. The Assurance Suite an
 - *Who reviewed what?*
 - *Can anyone prove the file was not changed afterwards?*
 
-The methodology follows the ISAs and cites the matching ICAI Standards on Auditing. The engagement shape is **agreed-upon procedures with factual findings** (an ISRS 4400 / SRS 4400 analogue), so no opinion is expressed. Every figure is computed in integer paise from the persisted run; none is typed by hand or produced by an LLM.
+The engagement shape is agreed-upon procedures with factual findings, so no opinion is expressed. Every figure is computed in integer paise from the persisted run. None is typed by hand or produced by an LLM.
 
-Full formulas and design choices: [`docs/ASSURANCE_METHODOLOGY.md`](docs/ASSURANCE_METHODOLOGY.md).
-
-| Capability | Standard | What it does |
-| --- | --- | --- |
-| **Engagement cockpit** | — | Seven RAG tiles (validation, materiality, sampling, forensics, assertions, review, integrity). Also a status pipeline (fieldwork → review → partner → archived), the risk heatmap, section sign-off progress and the content seal |
-| **Materiality & SAD** | ISA 320 / 450 | Overall, performance and clearly-trivial materiality from the *cited* stated total. Every difference is classified factual, judgmental or projected and accumulated against PM and OM. A live **what-if** slider recomputes the thresholds on the server |
-| **Monetary-unit sampling** | ISA 530 | Poisson reliability factors and AICPA expansion factors. Selection is seeded, systematic and **re-performable**, and the top stratum is examined in full. The team records vouching in the console; a Stringer bound gives the upper misstatement limit against tolerable misstatement |
-| **Forensic analytics** | ISA 240 / 520 | Benford first-digit and first-two-digit tests (χ², z, **size-adjusted MAD**). Also approval-threshold avoidance (exact binomial), same-item-different-rate and number duplication |
-| **Assertions & issue register** | ISA 315 / 500 | Rule → assertion coverage matrix. Each finding is rated High/Medium/Low by impact × pervasiveness, with a clickable heatmap and management responses (owner, target date) |
-| **Review & sign-off** | ISA 220 / ISQM 1 | Preparer → reviewer per workpaper section, with segregation of duties enforced on the server. Review notes block sign-off until the raiser clears them. Partner sign-off needs a complete file, then **archives and locks** it (HTTP 409 on every later write) |
-| **Sealed, chained file** | ISA 230 | An RFC 6962-style Merkle root over every run record, with per-record **inclusion proofs**. An append-only, hash-chained governance ledger anchored to that root; SQLite triggers refuse `UPDATE` and `DELETE`. `scripts/verify_seal.py` re-verifies a proof pack offline |
-| **Roll-forward** | — | Compare two runs (DPR revision R1 → R2). Findings are matched by location fingerprint and classified resolved, persisting or new, with a clearance rate |
-| **Deliverables** | ISRS 4400 | A 10-sheet **workpaper file** (lead schedule, issues, SAD, MUS sample with vouching columns, Benford, evidence index, ledger, tick-marks; Indian lakh/crore formats). A **report of factual findings** PDF, watermarked DRAFT until partner sign-off |
-| **Console ergonomics** | — | Analyst identity (attributed in the ledger) and a **Ctrl+K command palette** over views, actions and findings |
-
-### What the engagement demo finds
-
-`scripts/generate_engagement_demo.py` builds a fully synthetic, engagement-scale project:
-
-- 24 major bridges, 18 box culverts and 9 junctions;
-- an estimate of **1,201 items** whose amounts are Benford-distributed by construction;
-- planted anomalies documented in an `ANSWER_KEY.json`.
-
-The validation run gives `PASS=1273 | FINDING=16 | NOT_ASSESSED=1` in about 0.4 s, with 3,711 evidence records and 5,021 sealed records. The suite then reports:
-
-| Area | Result on the demo |
+| Capability | What it does |
 | --- | --- |
-| Materiality | OM ₹10.50 Cr (2% of the cited ₹524.93 Cr stated total), PM ₹7.87 Cr, CT ₹52.5 L. Accumulated differences reach **108.7% of PM** (amber): two arithmetic misstatements (₹4.51 Cr over, ₹93.3 L under) plus a ₹3.12 Cr duplicate pair. Trivial items (₹12.50, ₹0.40, ₹1,250 footing) are listed but not accumulated |
-| MUS | 90% confidence, n = 181, interval ≈ ₹2.90 Cr. About 160–170 distinct items (the seed includes the run id), of which about 60 are top-stratum, covering about 70% of book value |
-| Forensics | Benford conforms (correctly, after size adjustment). **16 amounts just below the ₹5 lakh approval limit vs 4 just above (p = 0.006)**, the planted contract-splitting cluster. Fe500D steel priced 31.7% above its peers. ₹4,99,500 repeated ×4 |
-| Issue register | 3 High / 6 Medium / 7 Low. The High observations are the unmatched major-bridge rows, rated systemic: the bridge absent from the Main Report, plus the span conflict that breaks R-CH-01 identity |
-| Integrity | The seal and chain verify. Editing one evidence value or one ledger entry inside the proof pack makes `verify_seal.py` fail |
+| **Engagement cockpit** | Seven red/amber/green tiles: validation, materiality, sampling, forensics, assertions, review and integrity. Also the status pipeline, the risk heatmap, sign-off progress and the content seal |
+| **Materiality and differences** | Overall materiality (OM), performance materiality (PM) and clearly trivial (CT), computed from the cited stated total. Each difference is classified as factual, judgmental or projected, and those above CT accumulate against PM and OM. What-if sliders recompute the thresholds on the server |
+| **Monetary-unit sampling** | Poisson reliability factors and AICPA expansion factors. A seeded systematic selection that the same inputs always reproduce, with a top stratum examined in full. A Stringer bound from the recorded vouching |
+| **Forensic analytics** | Benford first-digit and first-two-digit tests with a **size-adjusted MAD**, so clean data at N≈1,000 is not flagged. Approval-threshold avoidance with an exact binomial test. Same item at different rates. Number duplication |
+| **Issue register** | Every finding becomes an observation. Each is rated High/Medium/Low by impact × pervasiveness, mapped to assertions, and carries a recommendation, a disposition and a management response (owner, target date) |
+| **Review and sign-off** | Each section is signed by a preparer and then by a *different* reviewer. An open review note blocks review, and only the person who raised a note can clear it. The partner can sign only a complete file, which then **locks**: every later write gets HTTP 409 |
+| **Sealed, chained file** | An RFC 6962-style Merkle root over every run record, with per-record inclusion proofs. An append-only governance ledger anchored to that root; SQLite triggers refuse `UPDATE` and `DELETE` |
+| **Roll-forward** | Findings are matched across DPR revisions by their location, not by their text |
+
+### What it finds in the demo
+
+| Area | Result |
+| --- | --- |
+| **Validation** | 1,290 results over 3,711 cited evidence records in 0.3 s: `PASS=1273 · FINDING=16 · NOT_ASSESSED=1`. The one not-assessed item is the absent officer checklist, reported as a coverage gap |
+| **Materiality** | OM ₹10.50 Cr (2% of the cited ₹524.93 Cr stated total) · PM ₹7.87 Cr · CT ₹52.5 L. Differences reach **108.7% of PM**: a ₹4.51 Cr arithmetic overstatement, a ₹93.3 L understatement and a ₹3.12 Cr duplicated line. Four trivial differences (₹0.40 to ₹1,868) are listed but not accumulated |
+| **Sampling** | 90% confidence, n = 181, interval ₹2.90 Cr. This selects 167 distinct items, 62 of them in the top stratum, covering 72.7% of book value. The selection seed includes the run id, so these counts vary slightly from run to run |
+| **Forensics** | **16 amounts just below the ₹5 lakh approval limit against 4 just above (p = 0.006)**: the planted contract-splitting cluster. Fe500D reinforcement priced 31.7% above identical lines. ₹4,99,500 repeated four times. Benford correctly reports conformity: the raw first-digit MAD of 0.0071 would read as "acceptable", but the excess over chance is only 0.0003 |
+| **Issue register** | 3 High · 6 Medium · 7 Low. The High observations are the unmatched major-bridge rows, rated systemic |
+| **Integrity** | 5,021 records sealed. Changing a single character of a single evidence value makes the offline verifier fail |
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/assurance-materiality.png" alt="Materiality and summary of audit differences"></td>
-<td width="50%"><img src="docs/assets/assurance-forensics.png" alt="Forensic data analytics"></td>
+<td width="50%"><img src="docs/assets/assurance-materiality.png" alt="Materiality and summary of audit differences with what-if sliders"><br><sub><b>Materiality and differences</b>: thresholds from the cited total, with live what-if</sub></td>
+<td width="50%"><img src="docs/assets/assurance-forensics.png" alt="Forensic data analytics: Benford, threshold avoidance, rates, duplicates"><br><sub><b>Forensic analytics</b>: Benford, approval-threshold avoidance, rates, duplicates</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/assurance-sampling.png" alt="Monetary-unit sampling with vouching"></td>
-<td width="50%"><img src="docs/assets/assurance-signoff.png" alt="Review, sign-off, notes and hash-chained ledger"></td>
+<td width="50%"><img src="docs/assets/assurance-sampling.png" alt="Monetary-unit sampling with in-console vouching"><br><sub><b>Monetary-unit sampling</b>: seeded selection with in-line vouching</sub></td>
+<td width="50%"><img src="docs/assets/assurance-signoff.png" alt="Review, sign-off, notes and hash-chained ledger"><br><sub><b>Review and sign-off</b>: maker-checker, notes, ledger and inclusion proofs</sub></td>
 </tr>
 </table>
 
-### Assurance API
+### Deliverables
+
+![Report of factual findings: cover, observations, and materiality / sampling / forensics pages](docs/assets/factual-findings-report.png)
+
+| Deliverable | Contents |
+| --- | --- |
+| **Workpaper file** (`.xlsx`) | Ten sheets: cover with seal, lead schedule with sign-offs, issue register, materiality and SAD, MUS sample with vouching columns, forensics, assertion matrix, evidence index, full ledger, tick-mark legend. Indian lakh/crore number formats |
+| **Report of factual findings** (`.pdf`) | Purpose and restriction on use; procedures and factual results by workpaper section; heatmap and observations with management responses; materiality and SAD; sampling; forensic indicators; integrity appendix; sign-off. Watermarked DRAFT until the partner signs |
+| **Sealed proof pack** (`.zip`) | Review package, run statistics, `seal.json`, `ledger.json`, `assurance.json` and `VERIFY.md`, which together let anyone re-verify the file |
+| **Review package** (`.json` / `.pdf`) | Schema-validated results, findings, evidence and decisions ([`schemas/review_package_v1.json`](schemas/review_package_v1.json)) |
+
+All four can be downloaded from the console's Export view. The first two are also written by the command line: `validate_run.py --assurance`.
+
+## Why every number is defensible
+
+1. **Cited or silent.** Before any comparison, a citation gate checks the source bytes, evidence hashes, page ranges, bounding boxes and raw values. Evidence that fails produces `NOT_ASSESSED`, never a guessed finding.
+2. **Deterministic.** The same sources, scope and rule versions always give the same results. The sample is seeded, so a reviewer can re-perform the selection.
+3. **Exact money.** All amounts are integer paise, so totals, materiality and sampling have no floating-point drift.
+4. **Abstains rather than invents.** If there is no cited benchmark, materiality is `NOT_ASSESSABLE`. If there are too few amounts, Benford is not run. An absent checklist is disclosed as a coverage gap.
+5. **No LLM in the decision path.** Optional narration only rephrases computed results, and an evidence verifier strips any claim that is not in the run.
+6. **Tamper-evident.** Every run record is sealed into a Merkle root, and every governance action is chained to it. The verifier recomputes everything and trusts nothing stated inside the pack:
+
+```text
+$ python scripts/verify_seal.py dpr-trace-proof-run_cb47….zip --record finding_62a0…
+Run            run_cb478d89e6174e06b62d65e3635fbe3b
+Records        5021 (evidence 3711, result 1290, finding 16, run 1, source 3)
+Computed root  dc4043dfbb3247bab2700d06442b04f2587143036527b6a21b328a55e57fb02d
+Stated root    dc4043dfbb3247bab2700d06442b04f2587143036527b6a21b328a55e57fb02d  [PASS]
+Ledger         26/26 entries  [PASS]
+Ledger head    eca4ae6b2f38c278cf4716b147b7830d4f24616181027a541ff43487bd9fb5c3
+Inclusion      finding finding_62a0098d4be94bb588305c20174b94f3 — 13 sibling hashes  [PASS]
+VERIFIED
+```
+
+Rewrite who signed one ledger entry and the same command exits with status 1:
+
+```text
+Ledger         7/26 entries — ENTRY_TAMPERED — stored content no longer matches its hash at seq 8  [FAIL]
+VERIFICATION FAILED
+```
+
+Editing one character of one evidence value fails the same way, at the seal: `Stated root … [FAIL]`.
+
+## How it works
+
+```mermaid
+flowchart TB
+    subgraph EV["1 · Evidence"]
+        direction LR
+        IN["PDF reports, schedules<br/>and cost workbook"] --> MAN["Source manifest<br/>SHA-256 · role · pages"] --> EXT["Extraction adapters<br/>page · row · bbox · cell"] --> LED[("Evidence ledger<br/>SQLite + FTS5")]
+    end
+    subgraph VA["2 · Validation"]
+        direction LR
+        RUL["Deterministic rules<br/>scope manifest + versioned packs"] --> GATE{"Citation<br/>gate"}
+        GATE -->|cited| OUT["PASS / FINDING"]
+        GATE -->|not citable| NA["NOT_ASSESSED"]
+    end
+    subgraph AS["3 · Assurance"]
+        direction LR
+        REV["Officer review<br/>deviation groups"] --> SUITE["Assurance Suite<br/>materiality · MUS · forensics<br/>register · sign-off"] --> SEAL["Merkle seal and<br/>chained ledger"] --> DEL["Workpaper · report<br/>proof pack"]
+    end
+    EV --> VA --> AS
+```
+
+<details>
+<summary><b>The eight design decisions behind the pipeline</b></summary>
+
+1. **Source versions are pinned before review.** Every source is declared in [`data/manifest.json`](data/manifest.json) with its role, filename, SHA-256 hash and page count. Files that do not match the configured bytes are rejected before extraction, so a review cannot silently mix revisions.
+2. **Extraction produces evidence, not just text.** PDF adapters record the following for each extracted value:
+   - raw value and normalized value;
+   - page, table, row and bounding box;
+   - extraction method and quality reason.
+
+   The workbook adapter records worksheet, cell, displayed value, formula context and normalized number. The console uses this provenance to show the exact source crop or cell trail behind each result.
+3. **Scope is configuration, not hidden code.** [`config/scope_manifest.yaml`](config/scope_manifest.yaml) declares:
+   - source roles;
+   - table anchors and page ranges;
+   - which tables may be compared;
+   - declared-count groups and workbook scope;
+   - specification checks;
+   - which checks must report a coverage gap when their inputs are absent.
+
+   A comparable new project is often a configuration change, not a rewrite.
+4. **Rules are deterministic and versioned.** The rule packs in [`config/rules`](config/rules) define comparison behaviour, rounding, severity policy and materiality thresholds. Each result is one of:
+   - **PASS**: the cited evidence satisfies the rule;
+   - **FINDING**: the rule confirms a discrepancy and links its evidence;
+   - **NOT_ASSESSED**: the inputs are insufficient, so the system abstains.
+5. **A citation gate runs before any comparison is trusted.** Source bytes, evidence hashes, page ranges, bounding boxes and raw values are verified first. A failure produces `NOT_ASSESSED`, never a speculative finding.
+6. **Identity matching is deliberately conservative.** The field being tested is excluded from the identity basis. Unique signatures can confirm a pair; repeated ones pair only as sequence candidates. Rows with no counterpart become completeness findings. When two sources disagree, both cited values are shown and the reviewer decides which governs.
+7. **Findings become a decision workflow.** Each finding carries:
+   - its impact type and severity;
+   - a drafted observation grounded in evidence, with ungrounded parts marked for officer input;
+   - a suggested action;
+   - append-only decisions.
+
+   **Deviation Intelligence** groups related findings into systemic patterns, so the correction that clears the most errors can be done first.
+8. **LLMs are assistive, never authoritative.** Narration is filtered against an evidence allowlist. Invented chainages, IDs, counts or verdict language are removed before display. The interface always discloses the provider and whether the text came from an LLM or the deterministic fallback.
+
+</details>
+
+### Validation rules
+
+| Rule | Check | Identity / evidence basis |
+| --- | --- | --- |
+| R-CH-01 | Chainage parity between report and schedule rows | Structure type + span; the tested chainage is excluded |
+| R-ST-01 | Span-arrangement parity | Structure type + chainage |
+| R-PR-01 | Presence parity: the record exists in both documents | Structure type + chainage |
+| R-CNT-01 | Declared totals against each other and against detail-row counts | Citation-verified summary-table lines |
+| R-COV-01 | Table coverage, row-sequence continuity, declared-nil verification | Per configured table |
+| R-BOQ-01 / R-BOQ-02 | Quantity × rate recalculation, stated-total recomputation, duplicate item signatures | Worksheet cells; integer-paise arithmetic |
+| R-CODE-01 | Specification compliance for codified parameter limits | Anchored parameter + clause citation |
+| R-TXT-01 | Text-layer readability gate | Per document; scanned pages are reported, not skipped |
+
+R-CODE-01 covers only the clauses codified in [`config/rules/r-code-01.yaml`](config/rules/r-code-01.yaml). It is not a complete engineering-code corpus.
+
+## Interfaces
+
+### Web console
+
+[`dpr_trace.server`](src/dpr_trace/server.py) serves a dependency-free HTML/JavaScript console. There is no frontend build step.
+
+| Area | Views |
+| --- | --- |
+| **Validation** | Dashboard with verdict and cited source crops · findings review workspace · evidence explorer with FTS5 search · Deviation Intelligence · drawing-region triage · citation-first copilot · portfolio · hash-verified upload-to-run |
+| **Assurance** | Engagement cockpit · materiality and SAD · audit sampling · forensic analytics · issue register · review and sign-off · roll-forward |
+| **Export** | Workpaper, factual-findings report, sealed proof pack, review JSON and PDF |
+| **Reference** | Methodology and data: pipeline, rule catalog, assurance methodology, coverage, analytics, reconciliation, provenance |
+
+A legacy Streamlit workbench ([`src/dpr_trace/app.py`](src/dpr_trace/app.py)) shares the same engine, storage and exports.
+
+### Command line
+
+| Script | Purpose |
+| --- | --- |
+| [`generate_engagement_demo.py`](scripts/generate_engagement_demo.py) | Build (and with `--run`, validate) the synthetic engagement project and its answer key |
+| [`validate_run.py`](scripts/validate_run.py) | Validate a project; `--assurance` also writes the workpaper, factual-findings report, seal and assurance view |
+| [`verify_seal.py`](scripts/verify_seal.py) | Verify a proof pack or a stored run offline: seal, ledger chain and `--record` inclusion proofs. Exits 0 or 1 |
+| [`batch_validate.py`](scripts/batch_validate.py) | Validate many project folders and write `portfolio_summary.json` |
+| [`propose_manifest.py`](scripts/propose_manifest.py) | Draft scope-manifest entries from a new PDF's table captions, for human review |
+| [`seeded_defect_eval.py`](scripts/seeded_defect_eval.py) | Adversarial evaluation over generated projects with planted defects |
+| [`benchmark_pipeline.py`](scripts/benchmark_pipeline.py) · [`print_run_stats.py`](scripts/print_run_stats.py) | Throughput benchmark · reprint persisted run figures |
+
+<details>
+<summary><b>HTTP API</b></summary>
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
+| GET | `/api/runs` · `/api/runs/{id}/package` · `/stats` · `/reconciliation` · `/deviation` | Runs and their persisted results |
+| GET | `/api/runs/{id}/evidence/search` · `/evidence/{eid}/crop` · `/evidence/{eid}/page` | Evidence search and cited source crops |
+| POST | `/api/runs/{id}/findings/{fid}/decision` | Record a finding disposition (409 once archived) |
 | GET | `/api/runs/{id}/assurance` | Whole cockpit: tiles, materiality, SAD, sampling, forensics, assertions, register, state, seal, chain |
 | GET | `/api/runs/{id}/assurance/sampling?confidence=&tolerable_inr=&expected_pct=&seed=` | Re-plan MUS with overrides (exploration only) |
 | GET | `/api/runs/{id}/assurance/what-if?overall_pct=&performance_pct=` | Materiality sensitivity |
 | GET | `/api/runs/{id}/ledger` · `/ledger/verify` | Ledger events; re-derive the seal and replay the chain from storage |
 | GET | `/api/runs/{id}/seal` · `/seal/proof/{record_id}` | Merkle root; inclusion proof for one record |
-| POST | `/api/runs/{id}/assurance/signoff` · `/notes` · `/notes/{nid}/respond` · `/notes/{nid}/clear` | Maker-checker workflow (422 on rule violations, 409 once archived) |
-| POST | `/api/runs/{id}/assurance/mgmt-response` · `/assurance/vouch` | Management responses; MUS vouching results |
+| POST | `/api/runs/{id}/assurance/signoff` · `/notes` · `/notes/{nid}/respond` · `/notes/{nid}/clear` | Maker-checker workflow (422 on a rule violation, 409 once archived) |
+| POST | `/api/runs/{id}/assurance/mgmt-response` · `/assurance/vouch` | Management responses; vouching results |
 | GET | `/api/compare?base=&target=` | Roll-forward between two runs |
-| GET | `/api/runs/{id}/export/workpaper.xlsx` · `/export/report.pdf` · `/proof.zip` | Engagement deliverables |
+| GET | `/api/runs/{id}/export/workpaper.xlsx` · `/export/report.pdf` · `/proof.zip` · `/export.json` · `/export.pdf` | Deliverables |
 
-Every POST needs an `actor`, which is recorded in the ledger.
+Every governance POST needs an `actor`, which is recorded in the ledger.
 
-## Why this project exists
-
-Large projects are often approved from a bundle of PDFs, schedules, spreadsheets, checklists and supporting evidence. Reviewers manually confirm that:
-
-- the same asset or transaction appears in every document where it should appear;
-- identifiers, locations, quantities, rates, totals and declared counts agree;
-- calculations are internally consistent;
-- required evidence is present rather than silently absent;
-- every exception can be traced back to a page, table, row or workbook cell.
-
-That work is slow, repetitive and difficult to audit. A finding that says only “the documents disagree” is not enough; a reviewer needs to know **which records disagree, where each value came from, which rule was applied and what remains undecided**.
-
-DPR Trace addresses that problem with deterministic checks and evidence provenance. It reduces the manual search-and-compare work while preserving human accountability.
-
-## How it works
-
-```text
-Configured PDFs / XLSX workbooks
-        │
-        ▼
-Source manifest verification
-SHA-256, source-role and page-count checks
-        │
-        ▼
-Extraction adapters
-PDF table rows with page/table/row/bbox provenance
-Workbook cells with sheet/cell/formula provenance
-        │
-        ▼
-Evidence ledger
-SQLite persistence, append-only review events, FTS5 evidence search
-        │
-        ▼
-Scope manifest + versioned rule packs
-which sources, tables, cells and comparisons are in scope
-        │
-        ▼
-Deterministic validation
-PASS / FINDING / NOT_ASSESSED with evidence IDs and rule versions
-        │
-        ├──────────────► citation gate rejects unsupported evidence
-        │
-        ▼
-Findings, deviation groups and review workspace
-        │
-        ├──────────────► optional LLM narration, verified against evidence
-        │
-        ▼
-Assurance Suite
-materiality & SAD · MUS sampling · forensic analytics · assertions & issue register
-maker-checker sign-off · review notes · partner archive lock
-        │
-        ├──────────────► Merkle content seal + hash-chained governance ledger
-        │
-        ▼
-Schema-validated JSON, review PDF, workpaper .xlsx, factual-findings PDF, sealed proof pack
-```
-
-### 1. Source versions are pinned before review
-
-Every configured source is declared in [`data/manifest.json`](data/manifest.json) with its role, filename, SHA-256 hash and page count. Uploaded or local files that do not match the configured bytes are rejected before extraction. This prevents a review from accidentally mixing revisions.
-
-### 2. Extraction produces evidence, not just text
-
-The PDF adapters extract configured table segments with coordinate-aware provenance: raw value, normalized value, page, table, row, bounding box, extraction method and extraction-quality reason. The workbook adapter records worksheet, cell reference, displayed value, formula context and normalized numeric value.
-
-That provenance is what allows the console to show the exact source crop or cell trail behind a result.
-
-### 3. Scope is configuration, not hidden code
-
-[`config/scope_manifest.yaml`](config/scope_manifest.yaml) declares:
-
-- source roles such as `main_report` and `schedule_b`;
-- table anchors, page ranges and start/stop markers;
-- which two tables may be compared;
-- declared-count groups;
-- workbook scope;
-- specification checks;
-- checks that should report a coverage gap when their input corpus is absent.
-
-This separation matters: the validation engine does not need to memorize one document’s values, and a new project with comparable inputs can often be represented by changing configuration rather than rewriting the whole pipeline.
-
-### 4. Rules are deterministic and versioned
-
-The rule packs in [`config/rules`](config/rules) define comparison behavior, rounding policy, severity policy, materiality thresholds and check metadata. A result is one of:
-
-- **PASS** — the compared evidence satisfies the configured rule;
-- **FINDING** — the rule confirms a discrepancy and links the supporting evidence;
-- **NOT_ASSESSED** — the input, citation or extraction quality is insufficient, so the system abstains rather than guessing.
-
-Coverage gaps are reported separately from real checks. For example, if no officer checklist exists in the source bundle, the completeness check says so instead of pretending the checklist was reviewed.
-
-### 5. A citation gate runs before comparison outcomes are trusted
-
-Before evidence is used, the system verifies source bytes, evidence hashes, page ranges, bounding-box bounds and raw-value presence. Citation failures produce `NOT_ASSESSED`; they do not become speculative findings.
-
-### 6. Identity matching is deliberately conservative
-
-For cross-document value comparisons, the field being tested is excluded from the identity basis. Unique row signatures can confirm a pair. Repeated signatures are paired only as sequence candidates when the row counts support that interpretation. Rows without counterparts become record-completeness findings rather than being silently dropped.
-
-When two sources disagree, the system does not decide which document governs. It presents both cited values and leaves the governing-source decision to the reviewer.
-
-For illustration: if two configured tables appear to describe the same structure but cite different chainages, R-CH-01 links the two rows, compares the normalized values, attaches the page/table/row evidence for both sides and creates a reviewable inconsistency only when the citation gate passes. If the rows cannot be matched confidently, that uncertainty is shown instead of being hidden.
-
-### 7. Findings become a decision workflow
-
-Each finding includes the following (the Assurance Suite then rates it in the issue register and carries it to a management response):
-
-- impact type and severity under the configured policy;
-- a drafted observation grounded in linked evidence, with ungrounded sections marked for officer input rather than fabricated;
-- a suggested compliance action;
-- review status and append-only officer decisions;
-- links back to the underlying check result and evidence records.
-
-**Deviation Intelligence** groups related findings into systemic patterns so a reviewer can prioritize the correction that clears the largest class of errors instead of processing isolated rows one at a time.
-
-### 8. LLMs are assistive, never authoritative
-
-An LLM may rephrase an executive brief, copilot answer or fix preview, but it cannot create a check result, confirm identity, choose a governing value, set severity or alter a verdict. Narration is filtered against an evidence allowlist; invented chainages, finding IDs, table references, counts or verdict language are removed or replaced before display. The interface always discloses the provider and whether the text is verified LLM narration or deterministic fallback.
-
-## What the current DPR implementation checks
-
-The reference implementation runs eight deterministic check families over configured digital-PDF table segments and the cost-estimate workbook:
-
-| Rule | Check | Identity / evidence basis |
-| --- | --- | --- |
-| R-CH-01 | Chainage parity between report and schedule rows | Structure type + span; tested chainage field excluded |
-| R-ST-01 | Span-arrangement parity | Structure type + chainage |
-| R-PR-01 | Presence parity — a record exists in both documents | Structure type + chainage |
-| R-CNT-01 | Declared totals vs each other and vs extracted detail-row counts | Citation-verified summary-table lines |
-| R-COV-01 | Table coverage, row-sequence continuity and declared-nil verification | Per configured table |
-| R-BOQ-01 / R-BOQ-02 | Quantity × rate recalculation, stated-total recomputation and duplicate item signatures | Worksheet cell evidence; integer-paise money math |
-| R-CODE-01 | Specification compliance for codified parameter limits | Anchored parameter + clause citation |
-| R-TXT-01 | Text-layer readability gate | Per document; scanned/rasterized pages are reported rather than silently skipped |
-
-The current rule corpus is deliberately explicit about scope. R-CODE-01 covers only clauses codified in [`config/rules/r-code-01.yaml`](config/rules/r-code-01.yaml) and the scope manifest; it is not a complete engineering-code corpus.
-
-## Who it can help
-
-### Primary users today
-
-| User | Problem | How DPR Trace helps |
-| --- | --- | --- |
-| Highway DPR appraisal officers | Hundreds of structure rows and workbook cells must be tied out across reports and schedules | Converts repetitive comparison into cited PASS/FINDING results and a review queue |
-| Infrastructure and design reviewers | Errors can hide in absent rows, inconsistent counts and small arithmetic drift | Separates confirmed inconsistencies from evidence gaps and unresolved identity questions |
-| Engineering consultants preparing DPRs | Internal quality checks often happen late and manually | Provides a repeatable pre-submission consistency check with exportable evidence |
-| Public-project audit and quality teams | Findings need defensible provenance | Preserves source hashes, exact locations, rule versions, review decisions and exports |
-| Estimation and commercial reviewers | Quantity/rate and total errors are easy to miss in large spreadsheets | Recalculates configured workbook rows with integer-paise arithmetic and materiality thresholds |
-| Big 4 infrastructure advisory and project-assurance teams | Independent DPR / estimate reviews for lenders, authorities and PPP sponsors must be scoped, sampled, reviewed and defensible | Materiality from the cited estimate, re-performable MUS, an issue register with management responses, and a workpaper file and factual-findings report built from the run |
-| Forensic, integrity and investigations teams | Contract splitting, rate inflation and duplicated items hide in thousands of estimate lines | Benford (size-adjusted), approval-threshold avoidance, same-item-different-rate and duplication tests, each tied to cited cells |
-| Engagement quality and risk management | Review evidence must show who prepared, who reviewed, and that nothing changed after sign-off | Server-enforced segregation of duties, review notes, partner archive lock and a Merkle-sealed hash chain verifiable offline |
-
-### Teams outside highways
-
-The reusable idea is broader than roads: **pin the evidence, define what may be compared, run deterministic checks, cite every result and keep the human decision visible**.
-
-That pattern is useful wherever organizations reconcile structured or semi-structured documents:
-
-- **Finance firms and finance operations teams** — reconcile invoices, purchase orders, receipts, payment files, loan documents, valuation workbooks or ledger extracts; detect missing records, duplicates, inconsistent identifiers, rounding drift and unexplained total breaks.
-- **Large audit, assurance and advisory organizations.** Tie client workpapers back to source documents, validate evidence packs, compare financial-statement schedules with supporting files, preserve reviewer decisions and produce defensible review trails. The Assurance Suite already implements the engagement layer for DPR work: materiality, sampling, forensics, sign-off and a sealed file.
-- **Procurement and grants teams** — compare bids, contracts, pricing schedules, deliverable lists and compliance attestations before award or payment.
-- **Insurance and lending operations** — check applications against supporting evidence, calculation sheets and approval checklists while keeping exceptions reviewable.
-- **Regulated reporting teams** — verify that figures and required disclosures are consistent across forms, annexes and calculation workbooks, with explicit `NOT_ASSESSED` states when evidence is unavailable.
-- **Engineering and asset-management programs beyond highways** — reconcile asset schedules, design tables, specifications, cost estimates and change-control documents.
-
-These are adaptation paths, not claims that the current highway rule pack already implements those domains.
-
-## Adapting it to other projects
-
-DPR Trace is not yet a generic no-code validation platform. The portable asset is its architecture and workflow. Adapting it means configuring the evidence scope and codifying the rules for the new domain.
-
-### What carries over directly
-
-- hash-pinned source inventories;
-- provenance-first extraction and evidence modeling;
-- deterministic PASS / FINDING / NOT_ASSESSED outcomes;
-- conservative identity matching;
-- scope-relative absence checks;
-- integer-minor-unit money arithmetic (paise in the current implementation);
-- versioned rules and severity policy;
-- append-only review decisions;
-- schema-validated JSON plus PDF and proof-pack exports;
-- verified, optional LLM narration;
-- synthetic defect-seeding and regression-test methodology.
-
-### What usually needs adaptation
-
-1. **Inventory the source bundle.** Define roles, filenames, hashes and page counts in a project-specific source manifest.
-2. **Declare the review scope.** Identify the relevant PDF tables, page anchors, worksheet names, row roles and comparison groups in a new scope manifest.
-3. **Codify domain rules.** Express tolerances, required fields, comparator logic, materiality thresholds and severity policy. New domains may need new rule modules in addition to YAML configuration.
-4. **Add or adjust extraction adapters.** The current adapters target anchored digital-PDF tables and XLSX workbook structures. Other inputs — scanned forms, CSV exports, API data, Word files or industry-specific CAD/GIS artifacts — need suitable adapters.
-5. **Define reviewer vocabulary.** Impact types, severity names, decision states, observation templates and export formats should match the organization’s review methodology.
-6. **Validate before trusting it.** Build a small hand-checked control set, seed known defects, measure recall and false positives, and document what the adapted system does not cover.
-
-### Example adaptation: finance operations
-
-A finance firm could use the same backbone to compare invoice PDFs, purchase-order exports, receipt confirmations and payment workbooks. Natural checks include presence parity, duplicate line-item signatures, quantity/amount recomputation, stated-total reconciliation, missing approval evidence and version mismatch detection. The main adaptation work would be document layout extraction, finance-specific matching keys, currency/rounding policy and internal-control severity definitions.
-
-### Example adaptation: audit and advisory work
-
-A large professional-services organization could use it as an evidence-linked workpaper assistant. It would tie a client schedule to source contracts or ledgers, verify that referenced evidence exists, compare control attributes across documents, retain reviewer disposition and export a review package.
-
-Much of the engagement layer is already in place, because `dpr_trace.assurance` works on any run with a monetary population:
-
-- materiality and the SAD;
-- MUS;
-- forensic tests;
-- the issue register;
-- sign-off and archive lock;
-- the sealed file;
-- the workpaper and report deliverables.
-
-The main adaptation work would be client-specific source onboarding, engagement-specific rule packs and assertion maps, firm methodology parameters in `engagement.yaml`, SSO-bound identity, secure deployment and integration with existing workpaper systems.
-
-### Where adaptation is a poor fit
-
-DPR Trace is not the right tool when the task requires unrestricted semantic interpretation, judgment about legal or accounting sufficiency, extraction from mostly unanchored free text, or automated final approval. It is strongest when a reviewer can define repeatable evidence locations, comparison rules and disposition criteria.
-
-## Sample results
-
-Reference run: NH-753B Main Report + Schedule B + cost-estimate workbook.
-
-**150 real checks + 1 coverage gap, approximately 10 seconds: 138 PASS · 12 findings** — 322 evidence records across 22 tables, 249 structure rows and 138 pages. All figures are derived from `stats.run_stats()`; [`scripts/print_run_stats.py`](scripts/print_run_stats.py) reprints them from the persisted run package.
-
-The findings are real properties of the sample documents:
-
-- 5 minor intersections in Schedule B §3.1.2 absent from Main Report Table 6-15 — Major, Record-Completeness;
-- 4 declared-count conflicts between Main Report Table 6-8 and Schedule B §7.7, including an 11-PUP declaration contradicting the same report’s 12 detail rows — Major;
-- 2 chainage candidate conflicts with 5 m deltas, held as `PENDING_OFFICER_ASSESSMENT`;
-- 1 stated BOQ total off by 2 paise (₹0.02) versus the recomputed item sum — Minor under the configurable cap in [`config/rules/r-boq-02.yaml`](config/rules/r-boq-02.yaml).
-
-The remaining coverage gap is R-COMP-01: no officer completeness checklist exists in the configured sources. It is disclosed separately and never counted as a passed or failed check.
-
-The private sample documents are not committed to this repository. Use the synthetic demo below if you do not have the authorized sample archive.
-
-## Interfaces
-
-### Web console — primary interface
-
-The FastAPI backend in [`src/dpr_trace/server.py`](src/dpr_trace/server.py) serves a dependency-free HTML/JavaScript console with no frontend build step:
-
-- **Dashboard** — verdict, key metrics and expandable findings with cited source crops;
-- **Findings** — officer review workspace with filters, evidence and persisted decisions;
-- **Evidence** — check-result drill-down and FTS5 evidence search;
-- **Deviation Intelligence** — deterministic grouping, executive brief and fix previews;
-- **Drawing scan** — assistive text/graphic region triage, not engineering drawing interpretation;
-- **Copilot** — citation-first question answering over run evidence;
-- **Export** — schema-validated JSON, review PDF, sealed proof-pack ZIP, the workpaper file and the factual-findings report;
-- **Assurance** — engagement cockpit, materiality & SAD (with what-if), audit sampling with vouching, forensic analytics, issue register with heatmap and management responses, review & sign-off with notes / ledger / inclusion proofs, and roll-forward;
-- **Identity and command palette** — set your name and role at the top right (every governance action is attributed); press **Ctrl+K** (or `/`) to jump to any view, finding or export;
-- **Portfolio / New validation** — multi-run comparison and hash-verified upload-to-run flow;
-- **Methodology & data** — pipeline, rule catalog, coverage, analytics, reconciliation funnel and provenance.
-
-### Streamlit workbench — legacy interface
-
-[`src/dpr_trace/app.py`](src/dpr_trace/app.py) remains available as a secondary interface. It shares the same validation engine, storage layer and export code; it does not implement a separate validation path.
+</details>
 
 ## Quick start
 
-### Prerequisites
-
-- Python 3.12 or newer;
-- optionally, Tesseract OCR for the experimental drawing-crop OCR feature; without it, that path abstains visibly;
-- Docker, if using the container deployment.
-
-### Install
+**Prerequisites:** Python 3.12. Tesseract OCR is optional, for the experimental drawing-crop OCR; without it that path visibly abstains. Docker is needed only for the container deployment.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -e .
+python3 -m venv .venv && source .venv/bin/activate
+pip install --upgrade pip && pip install -e .
 ```
 
-### Option A — the engagement demo (recommended)
+**Option A: engagement demo (recommended).** See [Try it](#try-it-the-engagement-demo) above.
 
-This needs no private documents. It generates the engagement-scale synthetic project, validates it and opens the console with the Assurance Suite populated:
-
-```bash
-python scripts/generate_engagement_demo.py --run
-cd engagement_demo
-PYTHONPATH=../src uvicorn dpr_trace.server:app --port 8000
-```
-
-1. Open `http://127.0.0.1:8000/#/engagement`.
-2. Set an identity at the top right. The team in `config/engagement.yaml` (Asha Rao, preparer; Vikram Shah, reviewer; Meera Nair, partner) is offered as one-click choices.
-3. Vouch a few sampled items, raise and clear a review note, sign the sections off as preparer and then as reviewer, and dispose the findings.
-4. Sign as partner and watch the file lock.
-
-The same deliverables can be produced headlessly:
+<details>
+<summary>Produce the same deliverables headlessly</summary>
 
 ```bash
 python scripts/validate_run.py \
@@ -442,15 +352,16 @@ python scripts/validate_run.py \
   --assurance
 ```
 
-`--assurance` writes `workpaper.xlsx`, `factual_findings.pdf`, `seal.json` and `assurance.json` next to the review package. Download a proof pack from the console, then verify it offline:
+`--assurance` writes `workpaper.xlsx`, `factual_findings.pdf`, `seal.json` and `assurance.json` next to the review package. Verify a proof pack downloaded from the console with:
 
 ```bash
 python scripts/verify_seal.py dpr-trace-proof-<run_id>.zip --record <finding_id>
 ```
 
-### Option B — the minimal synthetic demo
+</details>
 
-This path also needs no private sample documents:
+<details>
+<summary><b>Option B: minimal synthetic demo</b></summary>
 
 ```bash
 python scripts/generate_synthetic_demo.py
@@ -464,22 +375,17 @@ python scripts/validate_run.py \
   --boq-file "synthetic_demo/input/Synthetic Cost Estimate.xlsx" \
   --database synthetic_demo/.dpr_trace/dpr_trace.sqlite \
   --output-dir synthetic_demo/runs
-cd synthetic_demo
-PYTHONPATH=../src uvicorn dpr_trace.server:app --port 8000
+cd synthetic_demo && PYTHONPATH=../src uvicorn dpr_trace.server:app --port 8000
 ```
 
-Open `http://127.0.0.1:8000`. The generated project exercises the same pipeline with labelled synthetic inputs; expected CLI output is `PASS=4 | FINDING=3 | NOT_ASSESSED=2`. In run statistics, that is 7 real checks (4 passing and 3 findings) plus 2 separately reported coverage gaps.
+The expected CLI output is `PASS=4 | FINDING=3 | NOT_ASSESSED=2`: seven real checks plus two separately reported coverage gaps. For the legacy interface, run `PYTHONPATH=../src streamlit run ../src/dpr_trace/app.py` from the same folder.
 
-To use the legacy interface instead:
+</details>
 
-```bash
-cd synthetic_demo
-PYTHONPATH=../src streamlit run ../src/dpr_trace/app.py
-```
+<details>
+<summary><b>Option C: NH-753B reference sample (authorized archive only)</b></summary>
 
-### Option C — run the NH-753B reference sample
-
-This requires the authorized sample archive, which is intentionally excluded from Git:
+The sample archive is intentionally excluded from Git.
 
 ```bash
 python scripts/prepare_sample.py "/path/to/downloaded-sample.zip" --include-inventory
@@ -489,84 +395,173 @@ python scripts/validate_run.py \
 uvicorn dpr_trace.server:app --port 8000
 ```
 
-Then open `http://127.0.0.1:8000`.
+`prepare_sample.py` extracts only hash-listed files and stops on a hash mismatch. `validate_run.py` persists the SQLite ledger and writes `runs/<run_id>/review_package.json` and `review_package.pdf`.
 
-`prepare_sample.py` extracts only hash-listed files and stops on a hash mismatch. `validate_run.py` persists the SQLite ledger and writes `runs/<run_id>/review_package.json` plus `review_package.pdf`.
-
-For the legacy workbench:
-
-```bash
-streamlit run src/dpr_trace/app.py
-```
-
-Set `DPR_TRACE_PROJECT=/path/to/project` before starting either interface to point it at a different project directory containing `data/` and `config/`. If the project's `config/engagement.yaml` exists, it sets the engagement methodology parameters:
-
-- engagement id and team;
-- materiality percentages and rationale;
-- sampling confidence and expected misstatement;
-- forensic approval thresholds.
-
-Without that file, the documented defaults apply.
+</details>
 
 ## Configuration
 
-Copy [`.env.example`](.env.example) to `.env` for local configuration. `.env` is gitignored, and real environment variables take precedence over file values. Everything is optional: with no LLM key configured, validation and deterministic narration still run.
+Set `DPR_TRACE_PROJECT=/path/to/project` to point either interface at a project directory containing `data/` and `config/`. Copy [`.env.example`](.env.example) to `.env` for local settings. Real environment variables take precedence, and everything is optional: without an LLM key, validation and deterministic narration still run.
 
 | Variable | Purpose |
 | --- | --- |
-| `DPR_TRACE_PROJECT` | Project directory containing `data/` and `config/`; defaults to the current directory |
-| `DPR_TRACE_DATA` | Optional override for the manifest directory inside the project |
+| `DPR_TRACE_PROJECT` | Project directory containing `data/` and `config/` (default: the current directory) |
+| `DPR_TRACE_DATA` | Override for the manifest directory inside the project |
 | `LLM_PROVIDER` | `deterministic`, `gemini`, `openai`, `ollama` or auto-selection |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | Gemini narration through the OpenAI-compatible endpoint |
 | `OPENAI_API_KEY` / `LLM_MODEL` | OpenAI narration |
-| `OLLAMA_HOST` / `OLLAMA_MODEL` | Local Ollama narration without an API key |
-| `DPR_TRACE_TESSERACT_CMD` | Optional path to a Tesseract binary not on `PATH` |
+| `OLLAMA_HOST` / `OLLAMA_MODEL` | Local Ollama narration, no API key |
+| `DPR_TRACE_TESSERACT_CMD` | Path to a Tesseract binary that is not on `PATH` |
 
-The LLM layer only rephrases computed results. Provider identity, model, key state and fallback reason are disclosed in the interface.
+An optional `config/engagement.yaml` sets the engagement methodology. Without it, the defaults documented in [`assurance/engagement.py`](src/dpr_trace/assurance/engagement.py) apply. The demo writes this one:
 
-## Batch validation and onboarding
+<details>
+<summary><code>config/engagement.yaml</code></summary>
 
-```bash
-python scripts/batch_validate.py --projects-root /path/to/projects
-python scripts/propose_manifest.py "/path/to/new-schedule.pdf"
+```yaml
+engagement:
+  engagement_id: ENG-2026-SYN-014
+  client: Synthetic Highway Authority — Package 3 (generated demo)
+  engagement_type: Machine-assisted agreed-upon procedures over a Detailed Project Report (ISRS 4400 analogue)
+  currency: INR
+  team:
+  - {name: Asha Rao, role: Preparer — Senior Associate}
+  - {name: Vikram Shah, role: Reviewer — Manager}
+  - {name: Meera Nair, role: Engagement Partner}
+materiality:
+  benchmark: auto                 # cited stated total → item population → configured amount
+  overall_pct: '2.0'
+  performance_pct: '75'
+  clearly_trivial_pct: '5'
+  rationale: 'Estimate review, moderate inherent risk: 2% of the stated project cost; PM at 75% ...'
+sampling:
+  confidence: '0.90'
+  tolerable_misstatement: performance_materiality
+  expected_misstatement_pct_of_tm: '10'
+forensics:
+  approval_thresholds_inr: [500000, 1000000, 2500000, 10000000]
+  threshold_band_pct: '5'
+  ssd_rate_deviation_pct: '15'
 ```
 
-- `batch_validate.py` validates each project folder with its own manifest, scope and database, then writes `portfolio_summary.json`.
-- `propose_manifest.py` scans a new PDF’s text layer for table captions and drafts scope-manifest entries for human review. It accelerates onboarding; it does not eliminate the need to verify anchors and rules.
+</details>
+
+## Evidence of quality
+
+| Measure | Result |
+| --- | --- |
+| **Test suite** | 104 tests, 27 of them end-to-end Assurance Suite tests against a freshly generated engagement demo |
+| **Adversarial evaluation** | 150 generated projects (120 with planted defects, 30 clean) run through the production engine. **208/208 planted defects detected** across 9 defect types; **0 false findings** over 590 clean checks; about 37 ms per project ([report](evaluation/seeded_defect_report.md)) |
+| **Benchmark** | The real 138-page, 9.5 MB package validates in **9.7 s** on one CPU, about 14.3 pages/s ([report](evaluation/benchmark_report.md)) |
+| **Reference sample** | NH-753B: 150 real checks plus 1 coverage gap. 138 PASS · 12 findings over 322 evidence records, 22 tables and 249 structure rows |
+| **Hand-checked control** | 28 chainage fields + 51 BOQ cells: 79/79 correct |
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -v   # 104 tests
+python scripts/seeded_defect_eval.py                      # adversarial evaluation
+```
+
+<details>
+<summary><b>What the tests cover, and what the reference sample found</b></summary>
+
+`tests/test_assurance.py` covers:
+
+- Poisson factors against the AICPA tables, the sample-size formula, selection reproducibility and seed sensitivity, and Stringer bounds;
+- χ² and binomial tails, and every planted forensic signal;
+- integer-paise materiality and SAD classification;
+- Merkle determinism and inclusion proofs;
+- chain tamper detection (`GENESIS_MISMATCH`, `BROKEN_LINK`, `ENTRY_TAMPERED`) and the SQLite append-only triggers;
+- every segregation-of-duties and partner-gate rule, and the archive lock across the API;
+- offline verification of an exported proof pack, before and after tampering;
+- graceful abstention on runs without an estimate and on 100%-examination plans.
+
+Tests that need the private sample package skip cleanly when it is not present.
+
+The **NH-753B reference run** found real properties of the documents:
+
+- 5 minor intersections in Schedule B §3.1.2 absent from Main Report Table 6-15 (Major, record completeness);
+- 4 declared-count conflicts between Main Report Table 6-8 and Schedule B §7.7, including an 11-PUP declaration that contradicts the same report's 12 detail rows (Major);
+- 2 chainage candidate conflicts with 5 m deltas, held as `PENDING_OFFICER_ASSESSMENT`;
+- 1 stated BOQ total off by ₹0.02 from the recomputed item sum (Minor under the cap in [`r-boq-02.yaml`](config/rules/r-boq-02.yaml)).
+
+The coverage gap is R-COMP-01: no officer completeness checklist exists in the sources. All figures come from `stats.run_stats()`; [`print_run_stats.py`](scripts/print_run_stats.py) reprints them. The sample documents and the hand-checked golden files are not committed, in line with the source-material use restriction.
+
+</details>
+
+## Beyond highways
+
+The reusable idea is broader than roads: **pin the evidence, declare what may be compared, run deterministic checks, cite every result and keep the human decision visible.** The `dpr_trace.assurance` layer works on any run with a monetary population. It provides materiality, sampling, forensics, the issue register, sign-off, the seal and the deliverables.
+
+| Setting | Natural checks |
+| --- | --- |
+| **Audit and assurance** | Tie client schedules to contracts and ledgers, test evidence packs, sample and vouch, and keep reviewer disposition and sign-off on a sealed file |
+| **Lenders' and independent engineers** | Independent DPR and estimate reviews for lenders, authorities and PPP sponsors, with materiality, sampling and a factual-findings report |
+| **Forensic and integrity** | Contract splitting under approval limits, rate inflation, duplicated lines, all tied to cited cells |
+| **Finance operations** | Invoice ↔ PO ↔ receipt ↔ payment reconciliation: presence parity, duplicates, amount recomputation, total breaks |
+| **Procurement and grants** | Bids, contracts, pricing schedules and deliverable lists before award or payment |
+| **Regulated reporting** | Figures and disclosures consistent across forms, annexes and workbooks, with explicit `NOT_ASSESSED` states |
+
+<details>
+<summary><b>What carries over, and what an adaptation needs</b></summary>
+
+**What carries over directly:**
+
+- hash-pinned source inventories and provenance-first extraction;
+- deterministic PASS / FINDING / NOT_ASSESSED outcomes and conservative identity matching;
+- scope-relative absence checks and integer minor-unit money;
+- versioned rules and severity policy, and append-only decisions;
+- the whole Assurance Suite;
+- schema-validated exports and verified, optional LLM narration;
+- defect-seeding evaluation.
+
+**What an adaptation needs:**
+
+1. a source manifest for the new bundle;
+2. a scope manifest naming the tables, anchors, worksheets and comparison groups;
+3. domain rules for tolerances, comparators, materiality and severity, which may mean new rule modules;
+4. extraction adapters for new input types such as scanned forms, CSV or API data, Word, or CAD/GIS;
+5. reviewer vocabulary and an assertion map that fit the firm's methodology, and firm parameters in `engagement.yaml`;
+6. SSO-bound identity, secure deployment and integration with existing workpaper systems;
+7. a hand-checked control set and seeded-defect evaluation before anyone relies on the result.
+
+**Poor fit:** tasks that need unrestricted semantic interpretation, judgement on legal or accounting sufficiency, extraction from mostly unanchored free text, or automated final approval.
+
+</details>
 
 ## Repository map
+
+<details>
+<summary>Show the layout</summary>
 
 ```text
 config/
   scope_manifest.yaml       project scope, anchors, comparisons and coverage declarations
   rules/                    versioned rule packs and severity policy
   engagement.yaml           (optional, per project) engagement methodology parameters
-data/
-  manifest.json             hash-pinned source inventory
+data/manifest.json          hash-pinned source inventory
 docs/
   ASSURANCE_METHODOLOGY.md  ISA-aligned materiality, MUS, forensics, sign-off and seal design
   CONCEPT_NOTE.md           concise problem/solution note
-  TECHNICAL_DOC.md          deeper architecture and verification notes
+  TECHNICAL_DOC.md          architecture and verification notes
+  assets/                   README screenshots
 evaluation/                 adversarial evaluation and benchmark reports
-schemas/
-  review_package_v1.json    portable review-package JSON Schema
-scripts/                    validation, onboarding, evaluation, benchmark and demo utilities
-  generate_engagement_demo.py  engagement-scale synthetic project with an answer key
-  verify_seal.py               offline proof-pack verification (seal + ledger + inclusion)
+schemas/                    review-package JSON Schema
+scripts/                    demo, validation, verification, onboarding, evaluation, benchmark
 src/dpr_trace/
-  assurance/                engagement layer: seal, materiality, sampling, forensics,
-                            assertions, workflow, roll-forward, cockpit, workpaper, report
-  adapters/                 PDF/workbook/drawing input adapters
-  extractors/               low-level PDF extraction and rendering
-  llm/                      provider selection, narration and evidence verifier
+  assurance/                seal, materiality, sampling, forensics, assertions, workflow,
+                            roll-forward, cockpit, workpaper, report
+  adapters/ extractors/     PDF, workbook and drawing input
   rules/                    deterministic check implementations
-  web/                      FastAPI-served console assets
+  llm/                      provider selection, narration and evidence verifier
+  web/                      console assets served by FastAPI
   validation.py             validation orchestration
-  storage.py                SQLite ledger, migrations, review events, governance chain and search
-  deviation.py              deterministic finding grouping and fix previews
-  export.py                 JSON/PDF/proof-pack serialization
-tests/                      unit and integration regression tests
+  storage.py                SQLite ledger, review events, governance chain, search
+  deviation.py              finding grouping and fix previews
+  export.py                 JSON, PDF and proof-pack serialization
+tests/                      unit and end-to-end regression tests
 ```
+
+</details>
 
 ## Docker
 
@@ -574,72 +569,28 @@ tests/                      unit and integration regression tests
 docker compose up --build
 ```
 
-The console is exposed at `http://127.0.0.1:8000`; SQLite state persists in a named volume. The container is configured with a read-only root filesystem, dropped capabilities and no-new-privileges. This is still a local prototype deployment, not a production multi-tenant service.
-
-## Verification and evaluation
-
-After installing the project dependencies:
-
-```bash
-PYTHONPATH=src python -m unittest discover -s tests -v   # 104 test cases
-python scripts/seeded_defect_eval.py                      # adversarial robustness evaluation
-```
-
-With the authorized sample extracted and a persisted local run available, these additional checks reprint and reproduce the reference figures:
-
-```bash
-PYTHONPATH=src python scripts/print_run_stats.py          # reprint persisted sample-run numbers
-python scripts/benchmark_pipeline.py --repeats 3          # throughput benchmark
-```
-
-Tests that depend on the private persisted sample package skip cleanly when that package is not available locally.
-
-`tests/test_assurance.py` (27 cases) runs the Assurance Suite end to end against a freshly generated engagement demo. It covers:
-
-- Poisson factors against the AICPA tables, the sample-size formula, selection reproducibility and seed sensitivity, and Stringer-bound behaviour;
-- χ² and binomial tails, and the planted forensic signals;
-- integer-paise materiality and SAD classification;
-- Merkle determinism and inclusion proofs;
-- chain tamper detection (`GENESIS_MISMATCH`, `BROKEN_LINK`, `ENTRY_TAMPERED`) and the SQLite append-only triggers;
-- every segregation-of-duties and partner-gate rule, and the archive lock across the API (409);
-- offline verification of an exported proof pack, before and after tampering;
-- graceful abstention on runs without an estimate and on 100%-examination plans.
-
-### Adversarial evaluation
-
-[`scripts/seeded_defect_eval.py`](scripts/seeded_defect_eval.py) generates 150 complete project variants — 120 with planted defects and 30 clean — and runs each through the same validation engine used by the application. The report in [`evaluation/seeded_defect_report.md`](evaluation/seeded_defect_report.md) records:
-
-- **100% recall**: 208/208 planted defects detected across 9 defect types, including specification violations and scanned pages;
-- **100% precision**: 0 false findings over 590 clean checks;
-- approximately **37 ms per generated variant**.
-
-This demonstrates that the configured checks generalize beyond memorized sample values. It does not prove coverage of every possible document layout or domain rule.
-
-### Benchmark
-
-[`evaluation/benchmark_report.md`](evaluation/benchmark_report.md) records a mean validation time of **9.7 seconds** for the real 138-page package on one CPU — approximately 14.3 pages/s and 15.6 checks/s. Streaming the 70-sheet workbook reduced the workbook phase substantially compared with the earlier non-streaming implementation.
-
-### Hand-checked control set
-
-A private hand-checked control set covers 28 chainage fields and 51 BOQ cells, with 79/79 correct locally. Sample-derived golden files are intentionally excluded from Git under the source-material use restriction. The control set covers those 79 cells only; remaining outputs are produced by the same deterministic adapter and matcher path but are not individually hand-verified.
+The console is served at <http://127.0.0.1:8000>, and SQLite state persists in a named volume. The container runs with a read-only root filesystem, dropped capabilities and no-new-privileges. It is a local evaluation deployment, not a hardened multi-tenant service.
 
 ## Limits and boundaries
 
-DPR Trace is a strong validation prototype, but its limits are explicit:
-
-- **Human accountability remains.** The system drafts observations and organizes evidence; it does not approve, reject or certify a project.
-- **The completeness checklist is absent in the reference bundle.** R-COMP-01 therefore reports a coverage gap rather than a substantive result.
-- **Specification coverage is partial.** R-CODE-01 checks only codified clauses in its rule pack and scope configuration, not a complete regulatory or engineering standards corpus.
-- **Absence proofs are scope-relative.** They mean “not found in the configured anchored segments,” not “absent anywhere in the entire document.”
-- **Digital text layers matter.** Scanned or rasterized pages are detected and reported; OCR is optional and assistive rather than a guarantee of table accuracy.
-- **Clause retrieval is keyword-based.** It is not semantic legal or standards retrieval.
-- **Drawing interpretation is incomplete.** Drawing-region triage is a detection aid, not full engineering drawing understanding.
-- **No live external integration is included.** There is no production integration with government systems, ERPs, document-management platforms or workpaper systems in this prototype.
-- **Local deployment model.** The Docker setup is suitable for local evaluation, not as a hardened multi-user production service.
-- **No autonomous decision-making.** LLMs, embeddings, copilots and assistive detection surfaces cannot confirm identity, set severity, choose governing values or alter outcomes.
-- **No opinion, no assurance conclusion.** The Assurance Suite produces factual findings and indicators. Whether the estimate is materially misstated, whether a forensic signal is irregular, and whether the sample supports reliance stay with the engagement team and partner.
-- **Identity is self-declared in the prototype.** Sign-offs are attributed to the name set in the console. A deployment must bind identity and roles to firm SSO before segregation of duties means anything.
-- **The ledger is tamper-evident, not tamper-proof.** Someone with database access could rewrite the whole chain, but not without changing the head hash recorded in any proof pack exported earlier. Keep exported packs outside the system.
+- **People stay accountable.** The system drafts observations and organizes evidence. It does not approve, reject or certify a project.
+- **No opinion, no assurance conclusion.** Materiality indicators, sampling conclusions and forensic signals inform the engagement team. Whether the estimate is materially misstated, whether a signal is irregular, and whether the sample supports reliance are decisions for the team and the partner.
+- **Identity is self-declared in the prototype.** A deployment must bind identity and roles to firm SSO before segregation of duties means anything.
+- **The ledger is tamper-evident, not tamper-proof.** Someone with database access could rewrite the whole chain. They could not do so without changing the head hash recorded in any earlier proof pack, so keep exported packs outside the system.
 - **Sampling evaluates; it does not vouch.** MUS bounds the differences the team records against measurement books and schedules of rates. The suite does not read those documents.
+- **Coverage is explicit and partial.** The reference bundle has no completeness checklist, so R-COMP-01 reports a coverage gap. Specification checks cover only codified clauses.
+- **Absence proofs are scope-relative.** They mean "not found in the configured anchored segments".
+- **Digital text layers matter.** Scanned pages are detected and reported; OCR is optional and assistive.
+- **Assistive features are limited.** Clause retrieval is keyword-based, and drawing triage detects regions but does not read drawings.
+- **No live integrations, local deployment only.** There is no production integration with government systems, ERPs, document management or workpaper systems.
+- **No autonomous decisions.** LLMs, embeddings, copilots and detection aids cannot confirm identity, set severity, choose governing values or alter outcomes.
 
-For the engagement methodology, see [`docs/ASSURANCE_METHODOLOGY.md`](docs/ASSURANCE_METHODOLOGY.md). For deeper implementation detail, see [`docs/TECHNICAL_DOC.md`](docs/TECHNICAL_DOC.md). For the concise project narrative, see [`docs/CONCEPT_NOTE.md`](docs/CONCEPT_NOTE.md).
+---
+
+**Further reading:**
+
+- [Assurance methodology](docs/ASSURANCE_METHODOLOGY.md)
+- [Technical documentation](docs/TECHNICAL_DOC.md)
+- [Concept note](docs/CONCEPT_NOTE.md)
+
+All demo data is synthetic and generated by the scripts in this repository. The private sample documents are not committed.
