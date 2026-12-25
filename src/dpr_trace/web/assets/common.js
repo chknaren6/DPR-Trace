@@ -100,6 +100,58 @@ export function table(headers, rows, opts = {}) {
   return h("div", { class: "tbl-wrap" }, h("table", { class: "tbl" }, thead, tbody));
 }
 
+/* ---------- engagement helpers ---------- */
+
+/* Indian-grouped rupees from integer paise (display only; never re-parsed). */
+export function inr(paise, { symbol = true, dp = 2 } = {}) {
+  if (paise == null) return "—";
+  const v = Number(paise) / 100;
+  const s = Math.abs(v).toLocaleString("en-IN", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  return `${v < 0 ? "−" : ""}${symbol ? "₹" : ""}${s}`;
+}
+
+/* Compact crore/lakh label: ₹8.56 Cr, ₹52.5 L. */
+export function inrShort(paise) {
+  if (paise == null) return "—";
+  const v = Math.abs(Number(paise) / 100);
+  const sign = Number(paise) < 0 ? "−" : "";
+  if (v >= 1e7) return `${sign}₹${(v / 1e7).toFixed(2)} Cr`;
+  if (v >= 1e5) return `${sign}₹${(v / 1e5).toFixed(1)} L`;
+  if (v < 1000) return `${sign}₹${v.toLocaleString("en-IN", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+  return `${sign}₹${v.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+}
+
+export function ragChip(level, text) {
+  const label = text || { red: "RED", amber: "AMBER", green: "GREEN", grey: "N/A" }[level] || level;
+  return chip(label, `rag ${level}`, { dot: true });
+}
+
+const IDENTITY_KEY = "dpr_identity";
+export function identity() {
+  try { return JSON.parse(localStorage.getItem(IDENTITY_KEY)) || {}; } catch { return {}; }
+}
+export function setIdentity(value) {
+  localStorage.setItem(IDENTITY_KEY, JSON.stringify(value));
+  document.dispatchEvent(new CustomEvent("identity-changed", { detail: value }));
+}
+
+/* Modal dialog; returns { close }. body: Node; actions: [{label, cls, onClick}] */
+export function modal(title, body, actions = []) {
+  const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  const wrap = h("div", { class: "modal-wrap", onclick: (e) => { if (e.target === wrap) close(); } },
+    h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title },
+      h("div", { class: "modal-h" }, h("h2", {}, title),
+        h("button", { class: "btn ghost sm", onclick: close, "aria-label": "Close" }, "✕")),
+      h("div", { class: "modal-b" }, body),
+      actions.length ? h("div", { class: "modal-f" }, actions.map((a) =>
+        h("button", { class: `btn ${a.cls || ""}`, onclick: () => a.onClick(close) }, a.label))) : null));
+  document.body.append(wrap);
+  document.addEventListener("keydown", onKey);
+  setTimeout(() => wrap.querySelector("input,select,textarea,button.primary")?.focus(), 30);
+  return { close };
+}
+
 export function fmtInt(n) {
   return n == null ? "—" : Number(n).toLocaleString("en-IN");
 }
@@ -123,7 +175,7 @@ const NS = "http://www.w3.org/2000/svg";
 const COLORS = { pass: "#3ebf7c", find: "#e0703b", na: "#67746d", acc: "#d9a852", crit: "#d95353" };
 export { COLORS };
 
-function svgEl(name, attrs = {}) {
+export function svgEl(name, attrs = {}) {
   const el = document.createElementNS(NS, name);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   return el;

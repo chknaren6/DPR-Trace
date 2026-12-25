@@ -23,6 +23,19 @@ const LIMITS = [
   "OCR abstains when Tesseract is not installed; OCR output is provisional (quality LOW) and never auto-confirmed.",
   "Drawing scan detects regions — it does not read dimensions or verify drawings.",
   "LLM narration only rephrases computed results; the evidence verifier strips any claim not present in the run package.",
+  "The Assurance Suite reports factual findings and indicators only — materiality, sampling and forensic signals inform the engagement team; no opinion or assurance conclusion is expressed.",
+  "Prototype identity is self-declared in the console; segregation-of-duties checks are enforced on names until identity is bound to firm SSO.",
+  "The governance ledger is tamper-evident, not tamper-proof: keep exported proof packs outside the system so a rewritten chain is detectable.",
+];
+
+const ASSURANCE = [
+  ["Materiality & SAD", "ISA 320 / 450 · SA 320 / 450", "OM / PM / CT from the cited stated total in integer paise; differences classified factual / judgmental / projected and accumulated above clearly-trivial against PM and OM."],
+  ["Monetary-unit sampling", "ISA 530 · SA 530", "Poisson reliability factors (bisection), AICPA expansion factors, seeded systematic selection with a 100% top stratum; Stringer upper misstatement limit from team-recorded vouching."],
+  ["Forensic analytics", "ISA 240 / 520 · SA 240 / 520", "Benford first and first-two digits (χ², z, size-adjusted MAD), approval-threshold avoidance (exact binomial), same-item-different-rate, number duplication."],
+  ["Assertions & issue register", "ISA 315 / 500 · SA 315 / 500", "Rule → assertion coverage; findings rated High/Medium/Low by impact × pervasiveness; management responses with owner and target date."],
+  ["Review & sign-off", "ISA 220 · ISQM 1 · SQC 1", "Preparer → reviewer per workpaper section with server-enforced segregation of duties; review notes block sign-off; partner sign-off archives and locks the file."],
+  ["Seal & ledger", "ISA 230 · SA 230", "RFC 6962-style Merkle root over every run record with inclusion proofs; append-only hash-chained governance ledger anchored to the root; offline verify_seal.py."],
+  ["Deliverables", "ISRS 4400 · SRS 4400", "Workpaper file (.xlsx) and a report of factual findings (.pdf), watermarked DRAFT until partner sign-off; sealed proof pack."],
 ];
 
 function anchor(id) { return h("div", { id, style: "scroll-margin-top:70px" }); }
@@ -52,6 +65,7 @@ async function render() {
   view.innerHTML = "";
   renderIntro();
   renderRules();
+  renderAssurance();
   if (!state.runId) {
     view.append(emptyState("No run saved yet — run validation in the workbench first."));
     return;
@@ -71,6 +85,7 @@ async function render() {
   view.innerHTML = "";
   renderIntro();
   renderRules();
+  renderAssurance();
   renderCoverage(pkg, stats);
   renderEDA(pkg, stats);
   renderRecon(recon, pkg);
@@ -103,6 +118,16 @@ function renderRules() {
     table(["Rule", "Check", "Scope", "Identity basis"], RULE_CATALOG),
     h("p", { class: "hint", style: "margin-top:10px" },
       "Severity under the versioned prototype policy: confirmed presence/count/arithmetic failures → Major; chainage conflicts on sequence-candidate pairs stay PENDING_OFFICER_ASSESSMENT because the system cannot confirm which source governs.")));
+}
+
+function renderAssurance() {
+  view.append(anchor("assurance"), h("div", { class: "sect" },
+    kicker("Engagement layer"),
+    h("h2", {}, "Assurance Suite methodology"),
+    h("p", { class: "sub" },
+      "Built on the validated run, never altering an outcome. Agreed-upon procedures with factual findings — the engagement team and partner keep every judgement. Full formulas: docs/ASSURANCE_METHODOLOGY.md."),
+    table(["Area", "Standard", "Procedure"], ASSURANCE),
+    h("div", { style: "margin-top:10px" }, h("a", { class: "btn sm", href: "/#/engagement" }, "Open the engagement cockpit →"))));
 }
 
 function renderCoverage(pkg, stats) {

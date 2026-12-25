@@ -2,8 +2,12 @@
 import {
   api, h, esc, chip, outcomeChip, sevChip, kicker, toast, skeleton,
   emptyState, table, fmtInt, countUp, chartCard, hbars, stackBar, COLORS,
-  shortHash,
+  shortHash, identity,
 } from "./common.js";
+import {
+  ASSURANCE_ROUTES, initAssurance, invalidateAssurance, assuranceBanner, openIdentity,
+} from "./assurance.js";
+import { initPalette } from "./palette.js";
 
 const state = {
   meta: null, runs: [], runId: null, pkg: null, stats: null,
@@ -17,6 +21,7 @@ const ROUTES = {
   dashboard: "Dashboard", findings: "Findings", evidence: "Evidence",
   deviation: "Deviation intelligence", drawings: "Drawing scan",
   copilot: "Copilot", run: "New validation", export: "Export",
+  ...Object.fromEntries(Object.entries(ASSURANCE_ROUTES).map(([k, [label]]) => [k, label])),
 };
 
 /* ---------- data ---------- */
@@ -75,6 +80,7 @@ function buildRunSelect() {
     state.runId = sel.value;
     localStorage.setItem("dpr_run", state.runId);
     await loadPackage(state.runId);
+    invalidateAssurance();
     state.selFinding = null; state.selResult = null;
     render();
   };
@@ -93,6 +99,7 @@ function render() {
     dashboard: vDashboard, findings: vFindings, evidence: vEvidence,
     deviation: vDeviation, drawings: vDrawings, copilot: vCopilot,
     run: vRun, export: vExport,
+    ...Object.fromEntries(Object.entries(ASSURANCE_ROUTES).map(([k, [, view]]) => [k, view])),
   }[state.route] || vDashboard;
   fn();
 }
@@ -259,8 +266,9 @@ async function renderFindingDetail(container, finding, { autoOpen = true } = {})
     saveBtn.disabled = true;
     try {
       await api.post(`/api/runs/${state.runId}/findings/${finding.finding_id}/decision`,
-        { decision: sel.value, reason: reason.value.trim() });
+        { decision: sel.value, reason: reason.value.trim(), actor: identity().name || undefined });
       toast(`Decision saved — ${sel.value}`);
+      invalidateAssurance();
       await loadPackage(state.runId);
       render();
     } catch (e) { toast(`Decision not saved: ${e.message}`, true); saveBtn.disabled = false; }
@@ -327,7 +335,7 @@ async function vDashboard() {
       h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
         h("a", { class: "btn", href: "#/export" }, "Export package"),
         h("a", { class: "btn primary", href: "#/findings" }, "Review findings →"))));
-  view.append(hero, runMetaChips());
+  view.append(hero, assuranceBanner(), runMetaChips());
 
   const kpis = h("div", { class: "grid g4", style: "margin-top:16px" });
   const k = (cls, label, n, sub) => {
@@ -875,7 +883,16 @@ async function vExport() {
     h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" },
       h("a", { class: "btn", href: `/api/runs/${state.runId}/export.json`, download: "" }, "Download JSON package"),
       h("a", { class: "btn", href: `/api/runs/${state.runId}/export.pdf`, download: "" }, "Download review PDF"),
-      h("a", { class: "btn primary", href: `/api/runs/${state.runId}/proof.zip`, download: "" }, "Export demo proof pack"))));
+      h("a", { class: "btn primary", href: `/api/runs/${state.runId}/proof.zip`, download: "" }, "Export sealed proof pack"))));
+
+  view.append(h("div", { class: "card", style: "margin-top:14px" },
+    h("h2", {}, "Engagement deliverables"),
+    h("p", { class: "sub" },
+      "Audit workpaper file (lead schedule, issue register, materiality & SAD, MUS sample with vouching columns, forensics, evidence index, ledger) and the report of factual findings — watermarked DRAFT until partner sign-off. The proof pack carries seal.json and ledger.json for offline verification with scripts/verify_seal.py."),
+    h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" },
+      h("a", { class: "btn", href: `/api/runs/${state.runId}/export/workpaper.xlsx`, download: "" }, "Workpaper file (.xlsx)"),
+      h("a", { class: "btn", href: `/api/runs/${state.runId}/export/report.pdf`, download: "" }, "Report of factual findings (.pdf)"),
+      h("a", { class: "btn ghost", href: "#/signoff" }, "Review & sign-off →"))));
 
   const portBox = h("div", { class: "sect" }, h("h2", {}, "Portfolio — batch runs"), skeleton(60));
   view.append(portBox);
@@ -928,8 +945,46 @@ async function boot() {
     catch { state.runId = null; }
   }
   buildRunSelect();
+  initAssurance({ state, view, render, loadPackage, needRun });
+  renderIdentity();
+  document.addEventListener("identity-changed", () => { renderIdentity(); if (state.route === "signoff") render(); });
+  document.getElementById("whoami").onclick = openIdentity;
+  const palette = initPalette(paletteItems);
+  document.getElementById("palette-btn").onclick = () => palette.open();
   router();
   window.addEventListener("hashchange", router);
+  if (!identity().name && state.pkg) {
+    setTimeout(() => toast("Tip: set your name (top right) so sign-offs and decisions are attributed. Ctrl+K opens the command palette."), 900);
+  }
+}
+
+function renderIdentity() {
+  const who = identity();
+  const el = document.getElementById("whoami");
+  el.innerHTML = "";
+  el.append(
+    h("span", { class: "av" }, (who.name || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()),
+    h("span", {}, who.name ? `${who.name} · ${(who.role || "").toLowerCase()}` : "Set identity"));
+}
+
+function paletteItems() {
+  const go = (route) => () => { location.hash = `#/${route}`; };
+  const items = Object.entries(ROUTES).map(([k, label]) => ({
+    group: ASSURANCE_ROUTES[k] ? "Assurance" : "Workbench", label, hint: `#/${k}`, run: go(k) }));
+  if (state.runId) {
+    const dl = (path) => () => { window.location.href = `/api/runs/${state.runId}/${path}`; };
+    items.push(
+      { group: "Actions", label: "Download audit workpaper file (.xlsx)", hint: "10 sheets", run: dl("export/workpaper.xlsx") },
+      { group: "Actions", label: "Download report of factual findings (.pdf)", hint: "ISRS 4400 analogue", run: dl("export/report.pdf") },
+      { group: "Actions", label: "Download sealed proof pack (.zip)", hint: "seal + ledger", run: dl("proof.zip") },
+      { group: "Actions", label: "Verify ledger and content seal", hint: "replay chain", run: go("signoff") },
+      { group: "Actions", label: "Set identity / switch role", hint: identity().name || "", run: openIdentity });
+    for (const f of findings()) {
+      items.push({ group: "Findings", label: `${f.rule_id || ""} ${f.summary || f.finding_id}`.trim(),
+        hint: f.review_status, run: go(`findings?id=${f.finding_id}`) });
+    }
+  }
+  return items;
 }
 
 boot();
